@@ -42,7 +42,7 @@ Each skill has a `SKILL.md` defining its interface, installation steps, and usag
 All commands run from `autonomys/auto-respawn/`:
 
 ```bash
-npm install            # Install dependencies (no lockfile — use install, not ci)
+npm ci                 # Install dependencies from the committed lockfile
 npm run typecheck      # tsc --noEmit
 npm run lint           # eslint .
 npm test               # vitest run (unit tests)
@@ -64,7 +64,7 @@ shellcheck -x -S warning autonomys/auto-memory/scripts/<script>.sh
 GitHub Actions runs on PRs and pushes to `main` (`.github/workflows/ci.yml`):
 
 - **TypeScript type check, lint & test** — `tsc --noEmit`, `eslint .`, then `vitest run` (Node 22)
-- **Shell script lint** — shellcheck on all scripts except `_lib.sh`
+- **Shell script lint**: shellcheck on all auto-memory scripts except `_lib.sh`, plus `auto-respawn/setup.sh`
 
 ## Code conventions
 
@@ -75,12 +75,14 @@ GitHub Actions runs on PRs and pushes to `main` (`.github/workflows/ci.yml`):
 - Unused imports/variables are errors. Prefix with `_` to suppress (e.g. `_unused`)
 - Errors re-thrown from catch blocks must preserve the original: `throw new Error('message', { cause: err })`
 - CLI outputs structured JSON on stdout, human-readable errors to stderr
-- `package-lock.json` is gitignored — this is intentional since skills install via `npx`
+- `package-lock.json` is committed and published to ClawHub, and `setup.sh` installs from it with `npm ci --omit=dev`. Without it every user resolves the dependency tree afresh, so an upstream release can break installs with no change here. Refresh it with `npm install` and commit the result
+- `tsx` is a runtime dependency (the documented commands run `npx tsx auto-respawn.ts`), so it lives in `dependencies`, not `devDependencies`
 
 ### Shell (auto-memory)
 
 - All scripts use `set -euo pipefail`
 - Shellcheck clean at warning level (`-S warning`)
+- ClawHub installs strip executable bits, so docs invoke scripts as `bash scripts/<name>.sh`, and scripts call each other through `bash` too
 
 ## Architecture notes
 

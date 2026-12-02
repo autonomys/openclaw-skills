@@ -68,7 +68,7 @@ The original name for the auto-memory skill. Preserved for backward compatibilit
 GitHub Actions runs on PRs and pushes to `main` (`.github/workflows/ci.yml`):
 
 - **TypeScript** — type check (`tsc --noEmit`), lint (`eslint .`), and test (`vitest run`) for auto-respawn (Node 22)
-- **Shell** — `shellcheck -x -S warning` on all auto-memory scripts (except `_lib.sh`, which is validated in context via `-x`)
+- **Shell**: `shellcheck -x -S warning` on all auto-memory scripts (except `_lib.sh`, which is validated in context via `-x`) and `auto-respawn/setup.sh`
 
 ## Publishing
 
