@@ -41,7 +41,9 @@ fi
 
 # Keep both secrets out of the environment so npm install scripts and the tsx
 # runtime never inherit them. The API key is passed only to auto-memory's
-# scripts, and the recovery phrase only on wallet import's stdin.
+# scripts, and the recovery phrase only on wallet import's stdin. Unset the
+# holding names first: one the caller already exported would stay exported.
+unset API_KEY MNEMONIC
 API_KEY="$AUTO_DRIVE_API_KEY_CI"
 MNEMONIC="$CHRONOS_CI_WALLET_MNEMONIC"
 unset AUTO_DRIVE_API_KEY_CI CHRONOS_CI_WALLET_MNEMONIC AUTO_DRIVE_API_KEY
