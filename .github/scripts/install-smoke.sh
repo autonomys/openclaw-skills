@@ -18,6 +18,8 @@ if [[ "$SOURCE" != "checkout" && "$SOURCE" != "clawhub" ]]; then
 fi
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=SCRIPTDIR/_clawhub-layout.sh
+source "$(dirname "${BASH_SOURCE[0]}")/_clawhub-layout.sh"
 
 SMOKE_HOME="$(mktemp -d)"
 export HOME="$SMOKE_HOME"
@@ -66,35 +68,11 @@ run_in_with_retry() {
   fi
 }
 
-# Mirror what `clawhub publish` uploads and `clawhub install` writes: files that
-# are not git-ignored, minus .clawhubignore patterns and dotfiles, flattened into
-# skills/<slug>/ with no executable bits.
-lay_out_like_clawhub() {
-  local src="$REPO_ROOT/autonomys/$1"
-  local dest="$WORKSPACE/skills/$2"
-  local dropped="$SMOKE_HOME/dropped-$2.txt"
-  local file
-
-  : >"$dropped"
-  if [[ -f "$src/.clawhubignore" ]]; then
-    git -C "$src" ls-files --cached --others --ignored --exclude-from="$src/.clawhubignore" >"$dropped"
-  fi
-
-  mkdir -p "$dest"
-  git -C "$src" ls-files --cached --others --exclude-standard | while IFS= read -r file; do
-    case "/$file" in */.*) continue ;; esac
-    if grep -qxF "$file" "$dropped"; then continue; fi
-    mkdir -p "$dest/$(dirname "$file")"
-    cp "$src/$file" "$dest/$file"
-    chmod 644 "$dest/$file"
-  done
-}
-
 section "Install skills ($SOURCE) into $WORKSPACE/skills"
 echo "node $(node --version), npm $(npm --version), $(uname -s)"
 if [[ "$SOURCE" == "checkout" ]]; then
-  lay_out_like_clawhub auto-memory permanent-memory
-  lay_out_like_clawhub auto-respawn respawn
+  lay_out_like_clawhub "$REPO_ROOT/autonomys/auto-memory" "$WORKSPACE/skills/permanent-memory"
+  lay_out_like_clawhub "$REPO_ROOT/autonomys/auto-respawn" "$WORKSPACE/skills/respawn"
   pass "laid out permanent-memory and respawn from the checkout"
 else
   for slug in permanent-memory respawn; do

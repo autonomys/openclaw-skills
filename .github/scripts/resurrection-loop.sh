@@ -13,6 +13,8 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=SCRIPTDIR/_clawhub-layout.sh
+source "$(dirname "${BASH_SOURCE[0]}")/_clawhub-layout.sh"
 NETWORK="chronos"
 WALLET="ci"
 AGENT_NAME_CI="resurrection-loop-ci"
@@ -129,33 +131,9 @@ fresh_home() {
   mkdir -p "$WORKSPACE"
 }
 
-# Mirror what `clawhub publish` uploads and `clawhub install` writes: files that
-# are not git-ignored, minus .clawhubignore patterns and dotfiles, flattened into
-# skills/<slug>/ with no executable bits.
-lay_out_like_clawhub() {
-  local src="$REPO_ROOT/autonomys/$1"
-  local dest="$WORKSPACE/skills/$2"
-  local dropped="$LOG_DIR/dropped-$2.txt"
-  local file
-
-  : >"$dropped"
-  if [[ -f "$src/.clawhubignore" ]]; then
-    git -C "$src" ls-files --cached --others --ignored --exclude-from="$src/.clawhubignore" >"$dropped"
-  fi
-
-  mkdir -p "$dest"
-  git -C "$src" ls-files --cached --others --exclude-standard | while IFS= read -r file; do
-    case "/$file" in */.*) continue ;; esac
-    if grep -qxF "$file" "$dropped"; then continue; fi
-    mkdir -p "$dest/$(dirname "$file")"
-    cp "$src/$file" "$dest/$file"
-    chmod 644 "$dest/$file"
-  done
-}
-
 install_skills() {
-  lay_out_like_clawhub auto-memory permanent-memory
-  lay_out_like_clawhub auto-respawn respawn
+  lay_out_like_clawhub "$REPO_ROOT/autonomys/auto-memory" "$MEMORY_DIR"
+  lay_out_like_clawhub "$REPO_ROOT/autonomys/auto-respawn" "$RESPAWN_DIR"
   run_in "$RESPAWN_DIR" bash setup.sh
   [[ $RC -eq 0 ]] || die "auto-respawn setup.sh (exit $RC)"
   pass "laid out permanent-memory and respawn like ClawHub and ran setup.sh"
