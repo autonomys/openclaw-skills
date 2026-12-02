@@ -64,7 +64,9 @@ shellcheck -x -S warning autonomys/auto-memory/scripts/<script>.sh
 GitHub Actions runs on PRs and pushes to `main` (`.github/workflows/ci.yml`):
 
 - **TypeScript type check, lint & test** — `tsc --noEmit`, `eslint .`, then `vitest run` (Node 22)
-- **Shell script lint**: shellcheck on all auto-memory scripts except `_lib.sh`, plus `auto-respawn/setup.sh`
+- **Shell script lint**: shellcheck on all auto-memory scripts except `_lib.sh`, plus `auto-respawn/setup.sh` and `.github/scripts/`
+
+`.github/workflows/install-smoke.yml` runs `.github/scripts/install-smoke.sh` on PRs, pushes to `main`, and nightly (Ubuntu and macOS, Node 22 and 24). It lays each skill out the way ClawHub ships it (flat `skills/<slug>/`, no executable bits), runs the documented setup, and checks that the skill ends up usable. The nightly run also installs the published versions with `npx clawhub install` and opens a tracking issue when anything fails.
 
 ## Code conventions
 

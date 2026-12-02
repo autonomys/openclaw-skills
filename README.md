@@ -68,7 +68,9 @@ The original name for the auto-memory skill. Preserved for backward compatibilit
 GitHub Actions runs on PRs and pushes to `main` (`.github/workflows/ci.yml`):
 
 - **TypeScript** — type check (`tsc --noEmit`), lint (`eslint .`), and test (`vitest run`) for auto-respawn (Node 22)
-- **Shell**: `shellcheck -x -S warning` on all auto-memory scripts (except `_lib.sh`, which is validated in context via `-x`) and `auto-respawn/setup.sh`
+- **Shell**: `shellcheck -x -S warning` on all auto-memory scripts (except `_lib.sh`, which is validated in context via `-x`), `auto-respawn/setup.sh`, and `.github/scripts/`
+
+`.github/workflows/install-smoke.yml` checks that both skills install cleanly and end up usable. It lays each skill out the way ClawHub ships it, follows the setup steps in its `SKILL.md`, and exercises it: auto-memory's scripts, and auto-respawn's setup, wallet commands and read-only chain queries on Chronos and mainnet. It runs on PRs, pushes to `main`, and nightly on Ubuntu and macOS with Node 22 and 24. The nightly run also installs the published versions from ClawHub and opens a tracking issue if anything fails. It needs no secrets.
 
 ## Publishing
 
