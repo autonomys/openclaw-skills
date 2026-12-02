@@ -77,7 +77,7 @@ GitHub Actions runs on PRs and pushes to `main` (`.github/workflows/ci.yml`):
 - Unused imports/variables are errors. Prefix with `_` to suppress (e.g. `_unused`)
 - Errors re-thrown from catch blocks must preserve the original: `throw new Error('message', { cause: err })`
 - CLI outputs structured JSON on stdout, human-readable errors to stderr
-- `package-lock.json` is committed and published to ClawHub, and `setup.sh` installs from it with `npm ci --omit=dev`. Without it every user resolves the dependency tree afresh, so an upstream release can break installs with no change here. Refresh it with `npm install` and commit the result
+- `package-lock.json` is committed and published to ClawHub, and `setup.sh` installs from it with `npm ci --omit=dev`. Without it every user resolves the dependency tree afresh, so an upstream release can break installs with no change here. Refresh it with npm 11 (`npx npm@11 install`) and commit the result: npm 10 can't resolve this tree from scratch, and run against the existing lockfile it strips the `libc` fields from platform-specific entries
 - `tsx` is a runtime dependency (the documented commands run `npx tsx auto-respawn.ts`), so it lives in `dependencies`, not `devDependencies`
 
 ### Shell (auto-memory)

@@ -72,19 +72,18 @@ Use `remark` for permanent breadcrumbs. Use `anchor` for the respawn primitive.
 
 ## Post-Install Setup (CLI Users)
 
-If you installed via `clawhub install` (not the desktop app), run the setup script from the skill directory. `npx clawhub install respawn` puts it at `skills/respawn/`:
+If you installed via `clawhub install` (not the desktop app), run the setup script from the skill directory, the folder that contains this `SKILL.md`. ClawHub names that folder after the slug you installed: `skills/respawn/` for `npx clawhub install respawn`, or `skills/auto-respawn/` for the older `auto-respawn` slug.
 
 ```bash
-cd skills/respawn
+cd skills/respawn   # or skills/auto-respawn
 bash setup.sh
 ```
 
 Run it with `bash` as shown: ClawHub does not preserve file permissions, so `./setup.sh` fails with "Permission denied".
 
-Or manually:
+Or manually, from the same directory:
 
 ```bash
-cd skills/respawn
 npm ci --omit=dev
 ```
 
