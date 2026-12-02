@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Update the Auto Drive API key without re-running full setup
-# Usage: ./scripts/update-api-key.sh
+# Usage: bash scripts/update-api-key.sh
 # Env: AUTO_DRIVE_API_KEY may be set to skip the prompt (non-interactive use)
 
 set -euo pipefail

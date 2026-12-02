@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
       - run: npx tsc --noEmit
       - run: npx eslint .
       - run: npm test
@@ -32,5 +32,5 @@ jobs:
         run: |
           # Check all scripts except _lib.sh (library sourced by others, not run directly).
           # -x follows source directives so _lib.sh is validated in context.
-          find autonomys/auto-memory/scripts -name '*.sh' ! -name '_lib.sh' -print0 \
-            | xargs -0 shellcheck -x -S warning
+          find autonomys/auto-memory/scripts .github/scripts -name '*.sh' ! -name '_lib.sh' -print0 \
+            | xargs -0 shellcheck -x -S warning autonomys/auto-respawn/setup.sh
