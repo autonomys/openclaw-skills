@@ -166,8 +166,11 @@ automemory_save_key() {
   fi
   # Single-quote the value so characters like #, $, and backticks are
   # preserved literally when the .env file is later sourced by bash.
-  local safe_key="${key//\'/\'\\\'\'}"
-  echo "AUTO_DRIVE_API_KEY='${safe_key}'" >> "$AM_ENV_FILE"
+  # The quotes go through variables because bash 3.2 keeps the backslashes of
+  # an escaped replacement string, which wrote a line that could not be sourced.
+  local quote="'" escaped_quote="'\\''"
+  local safe_key="${key//"$quote"/$escaped_quote}"
+  printf "AUTO_DRIVE_API_KEY='%s'\n" "$safe_key" >> "$AM_ENV_FILE"
   chmod 600 "$AM_ENV_FILE"
   echo -e "${GREEN}✓ Saved to $AM_ENV_FILE${NC}"
 }
