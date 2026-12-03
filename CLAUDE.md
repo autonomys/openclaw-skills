@@ -68,6 +68,10 @@ GitHub Actions runs on PRs and pushes to `main` (`.github/workflows/ci.yml`):
 
 `.github/workflows/install-smoke.yml` runs `.github/scripts/install-smoke.sh` on PRs, pushes to `main`, and nightly (Ubuntu and macOS, Node 22 and 24). It lays each skill out the way ClawHub ships it (flat `skills/<slug>/`, no executable bits), runs the documented setup, and checks that the skill ends up usable. The nightly run also installs the published versions with `npx clawhub install` and opens a tracking issue when anything fails.
 
+`.github/workflows/resurrection-loop.yml` runs `.github/scripts/resurrection-loop.sh` nightly against live services: in a throwaway HOME it saves two memories to Auto Drive, anchors the head CID on the Chronos MemoryChain contract, wipes HOME, then recovers both memories through `gethead` and `automemory-recall-chain.sh`. It reads the `AUTO_DRIVE_API_KEY_CI` and `CHRONOS_CI_WALLET_MNEMONIC` secrets and skips with a notice when either is missing. Keep it Chronos-only: it must never write to mainnet. Neither secret may reach logs or the environment of npm or tsx, and the recovery phrase must never reach argv. The API key does appear on curl's argv inside auto-memory's own scripts, which pass it as a header. README.md covers creating the secrets and topping up the wallet.
+
+Both scripts get the ClawHub layout from `lay_out_like_clawhub` in `.github/scripts/_clawhub-layout.sh`; reuse it for any new install test. CI lints that file directly, because shellcheck never reports warnings inside a sourced file.
+
 ## Code conventions
 
 ### TypeScript (auto-respawn)

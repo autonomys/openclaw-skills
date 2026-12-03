@@ -72,6 +72,52 @@ GitHub Actions runs on PRs and pushes to `main` (`.github/workflows/ci.yml`):
 
 `.github/workflows/install-smoke.yml` checks that both skills install cleanly and end up usable. It lays each skill out the way ClawHub ships it, follows the setup steps in its `SKILL.md`, and exercises it: auto-memory's scripts, and auto-respawn's setup, wallet commands and read-only chain queries on Chronos and mainnet. It runs on PRs, pushes to `main`, and nightly on Ubuntu and macOS with Node 22 and 24. The nightly run also installs the published versions from ClawHub and opens a tracking issue if anything fails. It needs no secrets.
 
+### Nightly resurrection loop
+
+`.github/workflows/resurrection-loop.yml` runs `.github/scripts/resurrection-loop.sh` every night, and on demand from the Actions tab. It exercises the full resurrection loop against live services, in a throwaway HOME:
+
+1. Installs both skills laid out the way ClawHub ships them (flat `skills/<slug>/`, no executable bits) and runs auto-respawn's `bash setup.sh`.
+2. Imports the CI wallet from its recovery phrase and checks the wallet's Auto-EVM balance on Chronos.
+3. Saves two memories with auto-memory, then recalls the chain from local state.
+4. Anchors the head CID on the Chronos MemoryChain contract.
+5. Wipes the HOME, reinstalls, re-imports the wallet, reads the head CID back with `gethead`, and walks the chain from it. That proves an agent can recover its memories from its wallet alone.
+
+The only chain write is the Chronos anchor; the job never sends anything to mainnet. Each run stores two memories of under 1KB each in Auto Drive and spends about 0.00003 tAI3 of gas at current Chronos prices. When a scheduled run fails, the job opens an issue titled "Nightly resurrection test is failing", or comments on it if it is already open.
+
+#### Secrets
+
+| Secret | What it holds |
+|---|---|
+| `AUTO_DRIVE_API_KEY_CI` | API key of an Auto Drive account used only by CI. Sign in at [ai3.storage](https://ai3.storage), then Developers, Create API Key. The free tier (20MB a month) is far more than the job uses. |
+| `CHRONOS_CI_WALLET_MNEMONIC` | Recovery phrase of a wallet used only by CI and only on Chronos. Never fund it on mainnet. |
+
+Add them under Settings, Secrets and variables, Actions, or with `gh secret set <NAME>`, which prompts for the value. Until both exist the job skips with a notice instead of failing. Forks skip the same way.
+
+To create the wallet, run this from `autonomys/auto-respawn` after `bash setup.sh`. It prints the recovery phrase on stderr; store that as `CHRONOS_CI_WALLET_MNEMONIC`:
+
+```bash
+npx tsx auto-respawn.ts wallet create --name ci
+```
+
+#### Topping up the CI wallet
+
+The job warns when the wallet's EVM balance drops below 0.05 tAI3 and fails below 0.0001 tAI3, before it saves any memories. The warning and failure messages name the wallet's addresses. To top it up:
+
+1. If the wallet is not on your machine, import it from `autonomys/auto-respawn`. Without `--mnemonic-stdin` it prompts for the recovery phrase, so the phrase stays out of your shell history:
+
+   ```bash
+   npx tsx auto-respawn.ts wallet import --name ci
+   ```
+
+2. Request tAI3 for the wallet's consensus address (`su...`, shown by `wallet info --name ci`) at [autonomysfaucet.xyz](https://autonomysfaucet.xyz/). It needs a GitHub or Discord login and allows one request every 24 hours.
+3. Bridge the tokens to the wallet's EVM address, which is what pays for anchors. Bridging takes about 10 minutes; the minimum is 1 tAI3, and the consensus side needs a little left over for the bridge fee:
+
+   ```bash
+   npx tsx auto-respawn.ts fund-evm --from ci --amount 1 --network chronos
+   ```
+
+4. Check the result with `npx tsx auto-respawn.ts balances ci --network chronos`, then re-run the workflow from the Actions tab.
+
 ## Publishing
 
 Skills are published to [ClawHub](https://docs.openclaw.ai) via `.github/workflows/publish.yml`. The workflow triggers on tags matching `*/v*`.
