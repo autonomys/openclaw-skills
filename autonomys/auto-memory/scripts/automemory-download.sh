@@ -51,6 +51,7 @@ download_to_file() {
 
 # Send auth headers when API key is available (gives user-level access);
 # the download API is public either way and handles server-side decompression.
+am_load_saved_key
 AUTH_ARGS=()
 if [[ -n "${AUTO_DRIVE_API_KEY:-}" ]]; then
   AUTH_ARGS=(-H "Authorization: Bearer $AUTO_DRIVE_API_KEY" -H "X-Auth-Provider: apikey")

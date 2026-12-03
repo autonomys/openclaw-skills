@@ -66,6 +66,31 @@ am_valid_cid() { [[ "${1:-}" =~ $AM_CID_RE ]]; }
 
 # -- Functions ----------------------------------------------------------------
 
+# The gateway injects AUTO_DRIVE_API_KEY only into agent runs it starts, so a
+# plain terminal, or an agent run before the gateway restarts after setup, would
+# otherwise not see the key setup saved. Reads only that one line and never
+# sources the file. Accepts the single-quoted form automemory_save_key writes,
+# plus bare, double-quoted and "export"-prefixed values written by hand.
+am_load_saved_key() {
+  if [[ -n "${AUTO_DRIVE_API_KEY:-}" || ! -r "$AM_ENV_FILE" ]]; then return 0; fi
+  local line value escaped_quote="'\\''" quote="'"
+  line=$(grep -E -m1 '^[[:space:]]*(export[[:space:]]+)?AUTO_DRIVE_API_KEY=' "$AM_ENV_FILE" 2>/dev/null || true)
+  [[ -n "$line" ]] || return 0
+  value="${line#*AUTO_DRIVE_API_KEY=}"
+  value="${value%$'\r'}"
+  if [[ ${#value} -ge 2 && "$value" == \'*\' ]]; then
+    value="${value:1:${#value}-2}"
+    value="${value//"$escaped_quote"/$quote}"
+  elif [[ ${#value} -ge 2 && "$value" == \"*\" ]]; then
+    value="${value:1:${#value}-2}"
+  fi
+  value="${value//[[:space:]]/}"
+  [[ -n "$value" ]] || return 0
+  export AUTO_DRIVE_API_KEY="$value"
+  # shellcheck disable=SC2034 # used by sourcing scripts
+  AM_KEY_SOURCE="$AM_ENV_FILE"
+}
+
 # Verify an API key against the Auto Drive accounts endpoint.
 # On success, sets AM_VERIFY_BODY with the JSON response.
 # On failure, prints an error to stderr and returns 1.
