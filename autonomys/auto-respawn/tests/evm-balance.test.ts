@@ -40,6 +40,27 @@ describe('queryEvmBalance', () => {
     expect(result.hint).toContain('chronos')
   })
 
+  it('points a chronos wallet at the faucet, which pays out on Auto-EVM', async () => {
+    const result = await queryEvmBalance(createMockProvider(0n), TEST_EVM_ADDRESS, 'chronos', 'my-agent')
+
+    expect(result.hint).toContain('https://autonomysfaucet.xyz/')
+    expect(result.hint).toContain(TEST_EVM_ADDRESS)
+    expect(result.hint).toContain('fund-evm --from my-agent --amount 1 --network chronos')
+  })
+
+  it('does not suggest the testnet faucet on mainnet', async () => {
+    const result = await queryEvmBalance(createMockProvider(0n), TEST_EVM_ADDRESS, 'mainnet', 'my-agent')
+
+    expect(result.hint).not.toContain('faucet')
+    expect(result.hint).toContain('fund-evm --from my-agent --amount 1 --network mainnet')
+  })
+
+  it('uses a placeholder when the balance was queried by address', async () => {
+    const result = await queryEvmBalance(createMockProvider(0n), TEST_EVM_ADDRESS, 'chronos')
+
+    expect(result.hint).toContain('fund-evm --from <wallet>')
+  })
+
   it('uses correct symbol for mainnet', async () => {
     const provider = createMockProvider(1_000_000_000_000_000_000n)
     const result = await queryEvmBalance(provider, TEST_EVM_ADDRESS, 'mainnet')

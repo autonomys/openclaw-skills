@@ -80,7 +80,7 @@ Queries the native token balance of an EVM address on Auto-EVM. Accepts either a
 
 Returns JSON: `{ evmAddress, balance, network, symbol }`
 
-If the balance is zero, includes a `hint` field suggesting `fund-evm`.
+If the balance is zero, includes a `hint` field on how to fund the address: the faucet on Chronos, which pays out on Auto-EVM, or `fund-evm` from the consensus address. `balances` carries the same hint under `evm`.
 
 ## Balances (Both Layers)
 
@@ -111,7 +111,7 @@ Transfers tokens from a saved wallet to a destination consensus address. Require
 npx tsx auto-respawn.ts evm-transfer --from <wallet-name> --to <0x-address> --amount <tokens> [--network chronos|mainnet]
 ```
 
-Sends native tokens from a saved wallet's EVM address to another EVM address on Auto-EVM. Useful for funding another agent so it can start anchoring without going through the faucet → consensus → bridge flow.
+Sends native tokens from a saved wallet's EVM address to another EVM address on Auto-EVM. Useful for funding another agent so it can start anchoring straight away, with no faucet request or bridge wait.
 
 - `--from` — name of the saved wallet (EVM private key is decrypted to sign the transaction)
 - `--to` — destination EVM address (`0x...`)
@@ -167,7 +167,7 @@ Writes a CID to the MemoryChain smart contract on Auto-EVM. The contract stores 
 - `--from` — name of the saved wallet (EVM private key is decrypted to sign the transaction)
 - `--cid` — the CID string to anchor (e.g. `bafkr6ie...`)
 - Returns JSON: `{ success, txHash, blockHash, cid, evmAddress, network, gasUsed }`
-- Pre-checks EVM balance and estimates gas before sending. If insufficient, fails with a `fund-evm` hint.
+- Pre-checks EVM balance and estimates gas before sending. If insufficient, fails with a hint on funding the EVM address that names the wallet.
 - Contract source: https://github.com/autojeremy/openclaw-memory-chain
 
 ## Get Head (Auto-EVM)
@@ -181,7 +181,7 @@ Reads the last anchored CID for any EVM address from the MemoryChain contract. T
 - Positional argument: an EVM address (`0x...`) or a wallet name
 - If a wallet name is given, the stored EVM address is used
 - Returns JSON: `{ evmAddress, cid, network }`
-- `cid` is `undefined` if no CID has been anchored for that address
+- `cid` is `null` if no CID has been anchored for that address
 
 ## Environment Variables
 

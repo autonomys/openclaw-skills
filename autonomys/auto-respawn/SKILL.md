@@ -13,7 +13,6 @@ metadata:
     emoji: "🔄"
     requires:
       anyBins: ["node"]
-      env: ["AUTO_RESPAWN_PASSPHRASE", "AUTO_RESPAWN_PASSPHRASE_FILE", "AUTO_RESPAWN_NETWORK", "AUTO_RESPAWN_CONTRACT_ADDRESS"]
     install:
       - id: deps
         kind: node
@@ -107,38 +106,35 @@ This generates a 12-word recovery phrase and derives both addresses:
 
 ⚠️ The recovery phrase is displayed **once**. Remind the user to save it immediately.
 
-### 2. Fund the Wallet
+### 2. Fund the EVM Address
 
-The wallet needs tokens to pay transaction fees. On **Chronos testnet**, the user can get free tAI3 from the faucet:
+The `anchor` command writes to a smart contract on Auto-EVM, so the wallet's **EVM address** (`0x...`) needs tokens for gas. The consensus address does not need funding for anchoring.
 
-1. Go to **https://autonomysfaucet.xyz/**
-2. Authenticate with GitHub or Discord
-3. Enter the **EVM address** (`0x...`) from step 1
-4. Receive tAI3 (24-hour cooldown between requests)
+On **Chronos testnet**, the faucet pays out on Auto-EVM, so the tokens land where `anchor` needs them and no bridging is needed:
 
-On **mainnet**, the user needs real AI3 tokens — typically earned through farming or purchased on an exchange.
+1. Go to **https://autonomysfaucet.xyz/** and connect a browser wallet (such as MetaMask). The faucet pays the wallet you connect.
+2. Sign in with GitHub or Discord and request tAI3 (one request every 24 hours).
+3. Send the tAI3 from that browser wallet to the agent's **EVM address** from step 1, on Auto-EVM testnet (chain ID 8700).
 
-### 3. Bridge Tokens to Auto-EVM (for anchoring)
-
-The `anchor` command writes to a smart contract on Auto-EVM, which requires EVM-side gas. Tokens from the faucet arrive on the consensus layer and must be bridged:
+On **mainnet**, the user needs real AI3 tokens, typically earned through farming or bought on an exchange. If they arrive on the wallet's consensus address (`su...`), bridge some to its EVM address:
 
 ```bash
-npx tsx auto-respawn.ts fund-evm --from my-agent --amount 1
+npx tsx auto-respawn.ts fund-evm --from my-agent --amount 1 --network mainnet
 ```
-
-This sends 1 tAI3 from the consensus address to the same wallet's EVM address via cross-domain messaging. The bridged tokens pay for `anchor` gas.
 
 > **Minimum transfer: 1 AI3/tAI3.** Cross-domain transfers below this amount will fail.
 >
 > **Confirmation time: ~10 minutes.** The consensus transaction confirms quickly, but bridged tokens take approximately 10 minutes to appear on Auto-EVM. Check with `evm-balance` to verify arrival.
 
-### 4. Verify Setup
+The bridge works the same way on Chronos for a wallet that holds tAI3 on its consensus address.
+
+### 3. Verify Setup
 
 ```bash
-# Check both balances in one call
+# Check both balances in one call; an empty EVM balance comes with a funding hint
 npx tsx auto-respawn.ts balances my-agent
 
-# Test a read (free, no gas needed)
+# Test a read (free, no gas needed); "cid" is null until the first anchor
 npx tsx auto-respawn.ts gethead my-agent
 ```
 
@@ -148,13 +144,17 @@ Once the EVM address has tokens, the agent is ready to anchor.
 
 If the **auto-memory** skill is also installed, you should anchor the new head CID on-chain after every memory save. This keeps the on-chain pointer current and ensures full resurrection is always possible from just your EVM address.
 
-**Behaviour:** After each `automemory-save-memory.sh` call returns a new CID, immediately run:
+**Behaviour:** After each `automemory-save-memory.sh` call returns a new CID, immediately run, from this skill's directory:
 
 ```bash
 npx tsx auto-respawn.ts anchor --from <wallet-name> --cid <new-cid>
 ```
 
 This should be automatic — do not wait for the user to ask. The two skills together form a complete resurrection loop: auto-memory handles permanent storage, auto-respawn handles on-chain discovery.
+
+Each skill's commands run from that skill's own directory: `auto-respawn.ts` from this one, and auto-memory's `scripts/` from its directory (`skills/permanent-memory/` for a ClawHub install).
+
+**When recovering** on a machine with no local memory state, pass `--restore-state` to `automemory-recall-chain.sh` (see the full resurrection sequence below). Without it, the next memory save starts a new chain with no link to the recovered history, and anchoring that save points the contract at the new chain instead.
 
 ## When To Use This Skill
 
@@ -324,7 +324,7 @@ npx tsx auto-respawn.ts anchor --from <wallet-name> --cid <cid> [--network chron
 
 Write a CID to the MemoryChain smart contract on Auto-EVM. This is the core respawn operation — it stores your CID on-chain, linked to your EVM address.
 
-Pre-checks the wallet's EVM balance and estimates gas before sending. If the balance is too low, fails with a suggestion to run `fund-evm`. The wallet's EVM private key is decrypted and used to sign the transaction. Requires passphrase.
+Pre-checks the wallet's EVM balance and estimates gas before sending. If the balance is too low, fails with a hint on funding the EVM address (the faucet on Chronos, `fund-evm` from the consensus address on either network). The wallet's EVM private key is decrypted and used to sign the transaction. Requires passphrase.
 
 ### Read the Last Anchored CID
 
@@ -332,7 +332,7 @@ Pre-checks the wallet's EVM balance and estimates gas before sending. If the bal
 npx tsx auto-respawn.ts gethead <0x-address-or-wallet-name> [--network chronos|mainnet]
 ```
 
-Read the most recently anchored CID for any EVM address. This is a read-only call — no passphrase or gas needed.
+Read the most recently anchored CID for any EVM address. This is a read-only call, so no passphrase or gas is needed. The output has `"cid": null` when the address has never anchored on that network.
 
 You can pass either an EVM address (`0x...`) or a wallet name. If you pass a wallet name, the EVM address is loaded from the wallet file.
 
@@ -350,8 +350,9 @@ You can pass either an EVM address (`0x...`) or a wallet name. If you pass a wal
 → Or individually: `balance my-agent` (consensus) and `evm-balance my-agent` (EVM)
 
 **User:** "Fund my EVM address for anchoring"
-→ Run `npx tsx auto-respawn.ts fund-evm --from my-agent --amount 1`
-→ Report that 1 tAI3 was bridged to the EVM address. Remind the user it takes ~10 minutes for the tokens to appear on Auto-EVM.
+→ Run `npx tsx auto-respawn.ts balances my-agent` to see where the wallet's tokens are
+→ If the consensus address has at least 1 token plus fees: run `npx tsx auto-respawn.ts fund-evm --from my-agent --amount 1`, then remind the user it takes ~10 minutes for the tokens to appear on Auto-EVM
+→ Otherwise, on Chronos: give the user the EVM address and point them to the faucet (see Fund the EVM Address above), which pays out on Auto-EVM directly
 
 **User:** "Send my EVM tokens back to consensus"
 → **Confirm with the user first** — "I'll withdraw tokens from your EVM address to consensus. Proceed?"
@@ -373,12 +374,12 @@ You can pass either an EVM address (`0x...`) or a wallet name. If you pass a wal
 → **Confirm with the user first** — "I'll send 0.5 tAI3 from wallet 'my-agent' to <0x-address> on Auto-EVM. Proceed?"
 → On confirmation: `npx tsx auto-respawn.ts evm-transfer --from my-agent --to <0x-address> --amount 0.5`
 
-**The full resurrection sequence:**
-1. Save a memory: `automemory-save-memory.sh "..."` → get CID `bafkr6ie...`
+**The full resurrection sequence** (auto-memory commands run from its skill directory, auto-respawn commands from this one):
+1. Save a memory: `bash scripts/automemory-save-memory.sh "..."` → get CID `bafkr6ie...`
 2. Anchor it: `npx tsx auto-respawn.ts anchor --from my-agent --cid bafkr6ie...`
-3. (Agent restarts from scratch)
+3. (Agent restarts from scratch: reinstall both skills, run `bash setup.sh`, and re-import the wallet with `npx tsx auto-respawn.ts wallet import --name my-agent`)
 4. Recover: `npx tsx auto-respawn.ts gethead my-agent` → get CID
-5. Restore: `automemory-recall-chain.sh <cid>` → full memory chain recovered
+5. Restore: `bash scripts/automemory-recall-chain.sh <cid> --restore-state` → full memory chain recovered, and the next save continues it. No Auto Drive API key is needed to recall.
 
 ## Network Awareness
 
