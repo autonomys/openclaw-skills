@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-# shellcheck source=_lib.sh
+# shellcheck source=SCRIPTDIR/_lib.sh
 source "$(dirname "$0")/_lib.sh"
 
 am_warn_git_bash

@@ -57,14 +57,14 @@ Scripts live in `autonomys/auto-memory/scripts/`. Lint with:
 shellcheck -x -S warning autonomys/auto-memory/scripts/<script>.sh
 ```
 
-`_lib.sh` is a library sourced by other scripts — don't run or lint it directly. The `-x` flag lets shellcheck follow `source` directives to validate it in context.
+`_lib.sh` is a library sourced by the other scripts, not run directly, but lint it directly too: shellcheck never reports problems inside a file it follows with `-x`. The other scripts use `# shellcheck source=SCRIPTDIR/_lib.sh` so `-x` finds it from any working directory and knows what it defines. In `_lib.sh`, variables that only the sourcing scripts read carry a per-line `# shellcheck disable=SC2034`.
 
 ## CI pipeline
 
 GitHub Actions runs on PRs and pushes to `main` (`.github/workflows/ci.yml`):
 
 - **TypeScript type check, lint & test** — `tsc --noEmit`, `eslint .`, then `vitest run` (Node 22)
-- **Shell script lint**: shellcheck on all auto-memory scripts except `_lib.sh`, plus `auto-respawn/setup.sh` and `.github/scripts/`
+- **Shell script lint**: shellcheck on all auto-memory scripts (including `_lib.sh`), plus `auto-respawn/setup.sh` and `.github/scripts/`
 
 `.github/workflows/install-smoke.yml` runs `.github/scripts/install-smoke.sh` on PRs, pushes to `main`, and nightly (Ubuntu and macOS, Node 22 and 24). It lays each skill out the way ClawHub ships it (flat `skills/<slug>/`, no executable bits), runs the documented setup, and checks that the skill ends up usable. The nightly run also installs the published versions with `npx clawhub install` and opens a tracking issue when anything fails.
 
