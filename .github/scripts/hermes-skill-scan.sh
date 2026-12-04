@@ -3,9 +3,9 @@
 # (tools/skills_guard.py), on copies laid out the way ClawHub ships them and at
 # the community trust level that a ClawHub install gets.
 #
-# Fails when Hermes would block the install, or on any finding above LOW. The
-# only LOW finding today is the informational one on the `allowed-tools:` line,
-# which stays because ClawHub's audit asks for that declaration.
+# Fails when Hermes would block the install, or on any finding above LOW. LOW
+# findings are informational and allowed: the one on the `allowed-tools:` line,
+# for example, stays because ClawHub's audit asks for that declaration.
 #
 # Usage: hermes-skill-scan.sh <hermes-agent docker image>
 
