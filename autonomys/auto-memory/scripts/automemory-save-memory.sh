@@ -60,7 +60,7 @@ if [[ -z "$AGENT_NAME" ]]; then
 fi
 
 # Validate explicit --state-file: reject traversal, resolve physically, verify within $HOME.
-# Skipped for the default path, which comes from OpenClaw's own config and env vars.
+# Skipped for the default path, which comes from the install location and OpenClaw's env vars.
 if [[ "$STATE_FILE_EXPLICIT" == true ]]; then
   if [[ "$STATE_FILE" == *..* ]]; then
     echo "Error: State file path must not contain '..': $STATE_FILE" >&2; exit 1

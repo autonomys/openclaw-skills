@@ -129,22 +129,22 @@ if [[ "$SOURCE" == "checkout" ]]; then
     fail "save-memory did not take the agent name from IDENTITY.md (exit $RC)"
   fi
 
-  # An OpenClaw moved by OPENCLAW_STATE_DIR, whose config names the workspace,
-  # and a chain whose state an earlier version kept in ~/.openclaw/workspace.
+  # The skill installed in an agent workspace other than the default one, and a
+  # chain whose state an earlier version kept in ~/.openclaw/workspace.
   LOOKUP_HOME="$SMOKE_HOME/lookup-home"
   LOOKUP_WORKSPACE="$LOOKUP_HOME/agent-workspace"
   LEGACY_STATE="$LOOKUP_HOME/.openclaw/workspace/memory/automemory-state.json"
-  mkdir -p "$LOOKUP_HOME/state" "$LOOKUP_WORKSPACE" "$(dirname "$LEGACY_STATE")"
-  jq -n --arg ws "$LOOKUP_WORKSPACE" '{agents: {defaults: {workspace: $ws}}}' >"$LOOKUP_HOME/state/openclaw.json"
+  lay_out_like_clawhub "$REPO_ROOT/autonomys/auto-memory" "$LOOKUP_WORKSPACE/skills/permanent-memory"
+  mkdir -p "$(dirname "$LEGACY_STATE")"
   echo '- **Name:** Lookup Agent' > "$LOOKUP_WORKSPACE/IDENTITY.md"
   echo '{"lastCid": "bafkr6iesmoketestaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "chainLength": 1}' >"$LEGACY_STATE"
-  run_in "$MEMORY_DIR" env HOME="$LOOKUP_HOME" OPENCLAW_STATE_DIR="$LOOKUP_HOME/state" \
+  run_in "$LOOKUP_WORKSPACE/skills/permanent-memory" env HOME="$LOOKUP_HOME" \
     AUTO_DRIVE_API_KEY=install-smoke-invalid-key \
     "$SKILL_BASH" scripts/automemory-save-memory.sh "install smoke test"
   if grep -q "Creating upload for 'auto-memory-LookupAgent-" "$ERR"; then
-    pass "save-memory finds the workspace in the config under OPENCLAW_STATE_DIR"
+    pass "save-memory uses the workspace the skill is installed in"
   else
-    fail "save-memory did not use the workspace from the config under OPENCLAW_STATE_DIR (exit $RC)"
+    fail "save-memory did not use the workspace the skill is installed in (exit $RC)"
   fi
   if grep -qF "continuing from $LEGACY_STATE" "$ERR"; then
     pass "save-memory continues a chain from the state an earlier version kept"

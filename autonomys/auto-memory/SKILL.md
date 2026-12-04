@@ -91,15 +91,15 @@ The API key is required for uploading, saving memories, and recalling the memory
 
 ### Workspace
 
-`save-memory` and `recall-chain` use the agent workspace: they keep the chain state in its `memory/automemory-state.json`, pin the latest CID in its `MEMORY.md`, and read the agent's name from its `IDENTITY.md`. They find it the way OpenClaw finds the default agent's workspace: that agent's `workspace` in OpenClaw's config file, then `agents.defaults.workspace`, then `$OPENCLAW_WORKSPACE_DIR`, then `~/.openclaw/workspace` (`~/.openclaw/workspace-<name>` under a profile).
+`save-memory` and `recall-chain` use the agent workspace: they keep the chain state in its `memory/automemory-state.json`, pin the latest CID in its `MEMORY.md`, and read the agent's name from its `IDENTITY.md`. When the skill is installed in an agent's workspace, at `<workspace>/skills/<name>` where `npx clawhub install` puts it, they use that workspace. Otherwise they use `$OPENCLAW_WORKSPACE_DIR`, then OpenClaw's default: `workspace` in its state directory, `~/.openclaw/workspace` unless moved (see [OpenClaw paths](#openclaw-paths)).
 
-Set `OPENCLAW_WORKSPACE` to the workspace path when that lookup can't see it: for an agent other than the default one, or with a config file that is not plain JSON.
+Set `OPENCLAW_WORKSPACE` to the workspace path when the skill is installed outside the agent's workspace, such as in a shared skills directory, and the agent doesn't use the default workspace.
 
 A chain whose state an earlier version kept in `~/.openclaw/workspace` carries on from there until the next save writes the state into the workspace.
 
 ### OpenClaw paths
 
-The scripts find OpenClaw's config file, its `.env` and the default workspace where OpenClaw does, so they honour the same variables: `OPENCLAW_HOME` in place of your home directory, `OPENCLAW_STATE_DIR` in place of `~/.openclaw`, `OPENCLAW_CONFIG_PATH` for the config file, and `OPENCLAW_PROFILE`. OpenClaw passes its environment to the commands it runs, so agents need do nothing. When you run a script yourself against an OpenClaw started with `--profile <name>`, set what that flag sets: `OPENCLAW_PROFILE=<name> OPENCLAW_STATE_DIR=~/.openclaw-<name>`.
+The scripts find OpenClaw's state directory, config file and `.env` where OpenClaw does, so they honour the same variables: `OPENCLAW_HOME` in place of your home directory, `OPENCLAW_STATE_DIR` in place of `~/.openclaw`, `OPENCLAW_PROFILE=<name>` for `~/.openclaw-<name>`, and `OPENCLAW_CONFIG_PATH` for the config file. OpenClaw passes its environment to the commands it runs, so agents need do nothing. When you run a script yourself, set the same variables as the gateway, for example `OPENCLAW_PROFILE=<name>` for one started with `--profile <name>`.
 
 ## Core Operations
 

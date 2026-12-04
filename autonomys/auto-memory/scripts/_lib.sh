@@ -72,60 +72,64 @@ am_expand_tilde() {
   esac
 }
 
-# OpenClaw's config file and .env, found the way OpenClaw finds them, so setup
-# saves the API key where the gateway reads it: $OPENCLAW_HOME stands in for
-# $HOME, $OPENCLAW_STATE_DIR replaces ~/.openclaw, and $OPENCLAW_CONFIG_PATH
+# OpenClaw's state directory, config file and .env, found the way OpenClaw
+# finds them, so setup saves the API key where the gateway reads it:
+# $OPENCLAW_HOME stands in for $HOME, $OPENCLAW_STATE_DIR replaces ~/.openclaw,
+# a named $OPENCLAW_PROFILE uses ~/.openclaw-<name>, and $OPENCLAW_CONFIG_PATH
 # names the config file, whose directory then holds .env unless the state dir
-# is set. OpenClaw's --profile sets these for everything it runs.
-# $OPENCLAW_DIR, this skill's own override, puts both files in one directory.
+# is set. $OPENCLAW_DIR, this skill's own override, puts both files in one
+# directory.
 AM_OPENCLAW_HOME="$(am_expand_tilde "${OPENCLAW_HOME:-$HOME}" "$HOME")"
+AM_STATE_DIR="$(am_expand_tilde "${OPENCLAW_STATE_DIR:-}" "$AM_OPENCLAW_HOME")"
+if [[ -z "$AM_STATE_DIR" ]]; then
+  _am_profile_re='^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$'
+  if [[ "${OPENCLAW_PROFILE:-}" =~ $_am_profile_re ]] &&
+    [[ "$(printf '%s' "$OPENCLAW_PROFILE" | LC_ALL=C tr '[:upper:]' '[:lower:]')" != default ]]; then
+    AM_STATE_DIR="$AM_OPENCLAW_HOME/.openclaw-$OPENCLAW_PROFILE"
+  else
+    AM_STATE_DIR="$AM_OPENCLAW_HOME/.openclaw"
+  fi
+  unset _am_profile_re
+fi
 if [[ -n "${OPENCLAW_DIR:-}" ]]; then
   AM_CONFIG_FILE="$OPENCLAW_DIR/openclaw.json"
   AM_ENV_FILE="$OPENCLAW_DIR/.env"
 else
-  _am_state_dir="$(am_expand_tilde "${OPENCLAW_STATE_DIR:-}" "$AM_OPENCLAW_HOME")"
   _am_config_path="$(am_expand_tilde "${OPENCLAW_CONFIG_PATH:-}" "$AM_OPENCLAW_HOME")"
-  AM_CONFIG_FILE="${_am_config_path:-${_am_state_dir:-$AM_OPENCLAW_HOME/.openclaw}/openclaw.json}"
-  if [[ -z "$_am_state_dir" && -n "$_am_config_path" ]]; then
+  AM_CONFIG_FILE="${_am_config_path:-$AM_STATE_DIR/openclaw.json}"
+  if [[ -z "${OPENCLAW_STATE_DIR:-}" && -n "$_am_config_path" ]]; then
     AM_ENV_FILE="$(dirname "$_am_config_path")/.env"
   else
-    AM_ENV_FILE="${_am_state_dir:-$AM_OPENCLAW_HOME/.openclaw}/.env"
+    AM_ENV_FILE="$AM_STATE_DIR/.env"
   fi
-  unset _am_state_dir _am_config_path
+  unset _am_config_path
 fi
 
 # -- Workspace ----------------------------------------------------------------
 
-# Print the agent workspace, found the way OpenClaw finds its default agent's:
-# that agent's workspace in openclaw.json, then agents.defaults.workspace, then
-# $OPENCLAW_WORKSPACE_DIR, then .openclaw/workspace in OpenClaw's home, or
-# workspace-<name> under $OPENCLAW_PROFILE. $OPENCLAW_WORKSPACE overrides all
-# of these, for other agents and setups this can't see.
+AM_SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Print the agent workspace: the one this skill is installed in, when the skill
+# sits at <workspace>/skills/<name> and that directory holds one of the files
+# OpenClaw creates in every agent workspace; else $OPENCLAW_WORKSPACE_DIR; else
+# <state dir>/workspace, OpenClaw's default. $OPENCLAW_WORKSPACE overrides all
+# of these.
 # Usage: WORKSPACE="$(am_workspace_dir)"
 am_workspace_dir() {
   if [[ -n "${OPENCLAW_WORKSPACE:-}" ]]; then
     printf '%s\n' "$OPENCLAW_WORKSPACE"
     return
   fi
-  local dir="" profile="${OPENCLAW_PROFILE:-}"
-  if [[ -f "$AM_CONFIG_FILE" ]]; then
-    dir=$(jq -r '
-      def path_value: if type == "string" then gsub("^\\s+|\\s+$"; "") | select(. != "") else empty end;
-      ((.agents.list // []) | if type == "array" then map(objects) else [] end) as $list
-      | ([$list[] | select(.default)][0] // $list[0] // {}) as $default
-      | ($default.workspace | path_value) // (.agents.defaults.workspace | path_value) // ""
-    ' "$AM_CONFIG_FILE" 2>/dev/null || true)
-    dir="$(am_expand_tilde "$dir" "$AM_OPENCLAW_HOME")"
+  local skills_dir="${AM_SKILL_DIR%/*}" file
+  if [[ "${skills_dir##*/}" == skills ]]; then
+    for file in AGENTS.md SOUL.md IDENTITY.md USER.md; do
+      if [[ -f "${skills_dir%/*}/$file" ]]; then
+        printf '%s\n' "${skills_dir%/*}"
+        return
+      fi
+    done
   fi
-  [[ -n "$dir" ]] || dir="${OPENCLAW_WORKSPACE_DIR:-}"
-  if [[ -z "$dir" ]]; then
-    if [[ -n "$profile" && "$(printf '%s' "$profile" | tr '[:upper:]' '[:lower:]')" != default ]]; then
-      dir="$AM_OPENCLAW_HOME/.openclaw/workspace-$profile"
-    else
-      dir="$AM_OPENCLAW_HOME/.openclaw/workspace"
-    fi
-  fi
-  printf '%s\n' "$dir"
+  printf '%s\n' "${OPENCLAW_WORKSPACE_DIR:-$AM_STATE_DIR/workspace}"
 }
 
 # Earlier versions kept chain state here whatever workspace OpenClaw used.
