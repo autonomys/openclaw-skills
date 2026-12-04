@@ -96,7 +96,7 @@ Add them under Settings, Secrets and variables, Actions, or with `gh secret set 
 To create the wallet, run this from `autonomys/auto-respawn` after `bash setup.sh`. It prints the recovery phrase on stderr; store that as `CHRONOS_CI_WALLET_MNEMONIC`:
 
 ```bash
-npx tsx auto-respawn.ts wallet create --name ci
+node --import tsx auto-respawn.ts wallet create --name ci
 ```
 
 #### Topping up the CI wallet
@@ -106,17 +106,17 @@ The job warns when the wallet's EVM balance drops below 0.05 tAI3 and fails belo
 1. If the wallet is not on your machine, import it from `autonomys/auto-respawn`. Without `--mnemonic-stdin` it prompts for the recovery phrase, so the phrase stays out of your shell history:
 
    ```bash
-   npx tsx auto-respawn.ts wallet import --name ci
+   node --import tsx auto-respawn.ts wallet import --name ci
    ```
 
 2. Request tAI3 for the wallet's consensus address (`su...`, shown by `wallet info --name ci`) at [autonomysfaucet.xyz](https://autonomysfaucet.xyz/). It needs a GitHub or Discord login and allows one request every 24 hours.
-3. Bridge the tokens to the wallet's EVM address, which is what pays for anchors. Bridging takes about 10 minutes; the minimum is 1 tAI3, and the consensus side needs a little left over for the bridge fee:
+3. Bridge the tokens to the wallet's EVM address, which is what pays for anchors. Bridging takes about 10 minutes; the minimum is 1 tAI3, and the consensus side needs a little left over for the bridge fee. Without `--confirm` the command only prints what it would send:
 
    ```bash
-   npx tsx auto-respawn.ts fund-evm --from ci --amount 1 --network chronos
+   node --import tsx auto-respawn.ts fund-evm --from ci --amount 1 --network chronos --confirm
    ```
 
-4. Check the result with `npx tsx auto-respawn.ts balances ci --network chronos`, then re-run the workflow from the Actions tab.
+4. Check the result with `node --import tsx auto-respawn.ts balances ci --network chronos`, then re-run the workflow from the Actions tab.
 
 ## Publishing
 

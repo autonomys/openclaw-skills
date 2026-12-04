@@ -37,6 +37,10 @@ if [[ -n "$OUTPUT" ]]; then
     echo "Error: Output path must be within home directory" >&2
     exit 1
   fi
+  if [[ -L "$OUTPUT_RESOLVED" || -d "$OUTPUT_RESOLVED" ]]; then
+    echo "Error: Output path must not be a symlink or a directory: $OUTPUT" >&2
+    exit 1
+  fi
   OUTPUT="$OUTPUT_RESOLVED"
 fi
 
@@ -47,6 +51,16 @@ download_to_file() {
   shift 2
   RESPONSE=$(curl -sS -w "\n%{http_code}" "$URL" "$@" -o "$DEST")
   echo "$RESPONSE" | tail -1
+}
+
+# mv moves the file into a directory, or a symlink to one, that appeared at the
+# destination during the download, so check the destination again first.
+place_download() {
+  if [[ -L "$OUTPUT" || -d "$OUTPUT" ]]; then
+    echo "Error: Output path became a symlink or a directory during the download: $OUTPUT" >&2
+    exit 1
+  fi
+  mv -f "$PARTIAL" "$OUTPUT"
 }
 
 # Send auth headers when API key is available (gives user-level access);
@@ -61,18 +75,25 @@ if [[ -z "$OUTPUT" ]]; then
   curl -sS --fail "$AD_DOWNLOAD_URL/downloads/$CID" ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"} 2>/dev/null \
     || curl -sS --fail "$GATEWAY/file/$CID"
 else
-  # Output to file — check HTTP codes for proper error reporting
-  HTTP_CODE=$(download_to_file "$AD_DOWNLOAD_URL/downloads/$CID" "$OUTPUT" ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"})
+  # Download into a new file beside the destination and rename it into place
+  # afterwards, so curl never writes through the destination path.
+  PARTIAL="$(mktemp "$(dirname "$OUTPUT")/.automemory-download.XXXXXX")"
+  trap 'rm -f "$PARTIAL"' EXIT
+  # mktemp creates the file 0600; give it the mode curl would have used.
+  chmod "$(printf '%o' $(( 0666 & ~$(umask) )))" "$PARTIAL"
+
+  HTTP_CODE=$(download_to_file "$AD_DOWNLOAD_URL/downloads/$CID" "$PARTIAL" ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"})
   if [[ "$HTTP_CODE" -ge 200 && "$HTTP_CODE" -lt 300 ]]; then
+    place_download
     echo "Saved to: $OUTPUT" >&2
   else
-    echo "Error: API download failed (HTTP $HTTP_CODE) — trying gateway" >&2
-    HTTP_CODE=$(download_to_file "$GATEWAY/file/$CID" "$OUTPUT")
+    echo "Error: API download failed (HTTP $HTTP_CODE); trying gateway" >&2
+    HTTP_CODE=$(download_to_file "$GATEWAY/file/$CID" "$PARTIAL")
     if [[ "$HTTP_CODE" -lt 200 || "$HTTP_CODE" -ge 300 ]]; then
       echo "Error: Gateway download also failed (HTTP $HTTP_CODE)" >&2
-      rm -f "$OUTPUT"
       exit 1
     fi
-    echo "Saved to: $OUTPUT (via public gateway — file may be in compressed form)" >&2
+    place_download
+    echo "Saved to: $OUTPUT (via public gateway; the file may be in compressed form)" >&2
   fi
 fi

@@ -70,12 +70,14 @@ The state file (default: `$OPENCLAW_WORKSPACE/memory/automemory-state.json`) tra
 
 ## On-Chain CID Registry (Optional)
 
-For true resurrection resilience — surviving even the loss of all local state — store the latest CID in a smart contract on Autonomys EVM. See the companion project: [openclaw-memory-chain](https://github.com/autojeremy/openclaw-memory-chain).
+For true resurrection resilience, surviving even the loss of all local state, store the latest CID in a smart contract on Autonomys EVM. The **auto-respawn** skill does this with its `anchor` command; its SKILL.md covers setup and when anchoring needs the user's go-ahead. See also the companion project: [openclaw-memory-chain](https://github.com/autojeremy/openclaw-memory-chain).
 
 The contract is at `0x51DAedAFfFf631820a4650a773096A69cB199A3c` on Autonomys Mainnet (Chain ID 870). It provides:
 
-- `updateHead(string cid)` — write your latest CID (scoped to your wallet)
-- `getHead(address agent)` — read any agent's chain head
+- `updateHead(string cid)`: write your latest CID (scoped to your wallet)
+- `getHead(address agent)`: read any agent's chain head
+
+> **Anchoring makes the whole chain discoverable and ties it to a wallet.** `getHead` is public: anyone who knows the wallet address can read the head CID and walk every entry back to genesis, and the address links all of those memories to one identity. Anchor only with the user's agreement, use a wallet dedicated to this agent rather than one tied to the user's other activity, and keep anything private out of the chain, or encrypt it with a separately managed key before saving.
 
 ## Origin
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseArgs, validateAmount } from '../lib/cli.js'
+import { parseArgs, isConfirmed, validateAmount } from '../lib/cli.js'
 
 describe('parseArgs', () => {
   // Helper: simulate process.argv with node + script prefix
@@ -98,5 +98,19 @@ describe('validateAmount', () => {
 
   it('accepts amounts above the minimum', () => {
     expect(() => validateAmount('2.5', 1)).not.toThrow()
+  })
+})
+
+describe('isConfirmed', () => {
+  it('is false when --confirm is absent', () => {
+    expect(isConfirmed({ from: 'alice', amount: '1' })).toBe(false)
+  })
+
+  it('is true for a bare --confirm', () => {
+    expect(isConfirmed(parseArgs(['node', 'auto-respawn.ts', 'transfer', '--confirm']).flags)).toBe(true)
+  })
+
+  it('rejects a value attached to --confirm', () => {
+    expect(() => isConfirmed({ confirm: 'yes' })).toThrow(/--confirm takes no value/)
   })
 })

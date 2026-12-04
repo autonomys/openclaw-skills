@@ -6,6 +6,9 @@
 
 export const COMMANDS_WITH_SUBCOMMANDS = new Set(['wallet'])
 
+/** Exit status of a token-moving command run without --confirm. Nothing was signed or sent. */
+export const UNCONFIRMED_EXIT_CODE = 2
+
 export function parseArgs(argv: string[]): {
   command: string
   subcommand?: string
@@ -38,6 +41,19 @@ export function parseArgs(argv: string[]): {
   }
 
   return { command, subcommand, flags, positional }
+}
+
+/**
+ * Whether --confirm was passed. The flag takes no value: parseArgs would read a
+ * following word as its value, so anything other than a bare flag is rejected.
+ */
+export function isConfirmed(flags: Record<string, string>): boolean {
+  const value = flags.confirm
+  if (value === undefined) return false
+  if (value !== 'true') {
+    throw new Error(`--confirm takes no value, but got "${value}". Pass it on its own: --confirm`)
+  }
+  return true
 }
 
 /**
