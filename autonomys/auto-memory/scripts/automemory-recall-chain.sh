@@ -122,6 +122,19 @@ if [[ -n "$OUTPUT_DIR" ]]; then
   fi
 fi
 
+# Print the ZLIB-inflated contents of a file, using python3 or else perl.
+inflate_file() {
+  if command -v python3 &>/dev/null \
+    && python3 -c 'import sys, zlib; sys.stdout.buffer.write(zlib.decompress(open(sys.argv[1], "rb").read()))' "$1" 2>/dev/null; then
+    return 0
+  fi
+  command -v perl &>/dev/null \
+    && perl -MCompress::Zlib -e 'local $/; open(my $f, "<:raw", $ARGV[0]) or exit 1; my $d = uncompress(<$f>); defined $d or exit 1; print $d' "$1" 2>/dev/null
+}
+
+GATEWAY_FILE="$(mktemp)"
+trap 'rm -f "$GATEWAY_FILE"' EXIT
+
 echo "=== MEMORY CHAIN RESURRECTION ===" >&2
 echo "Starting from: $CID" >&2
 echo "" >&2
@@ -144,29 +157,21 @@ while [[ -n "$CID" && "$CID" != "null" && $COUNT -lt $LIMIT ]]; do
     -H "X-Auth-Provider: apikey" 2>/dev/null \
     || true)
 
-  # Fall back to public gateway if the API fails.
-  # Memories are uploaded with --compress (ZLIB), and the gateway returns raw bytes,
-  # so we must decompress client-side. Pipe curl directly into the decompressor to
-  # avoid bash variables stripping null bytes from the binary stream.
+  # Fall back to the public gateway if the API fails. Memories are uploaded with
+  # --compress (ZLIB) and the gateway returns the stored bytes, so compressed
+  # entries are inflated here. They are read from a file because bash variables
+  # drop NUL bytes.
   if [[ -z "$EXPERIENCE" ]] || ! echo "$EXPERIENCE" | jq empty 2>/dev/null; then
-    GATEWAY_URL="https://gateway.autonomys.xyz/file/$CID"
-    # Try as JSON first (uncompressed files are safe in bash variables)
-    EXPERIENCE=$(curl -sS --fail "$GATEWAY_URL" 2>/dev/null || true)
-    if [[ -n "$EXPERIENCE" ]] && echo "$EXPERIENCE" | jq empty 2>/dev/null; then
-      echo "[$COUNT] Fetched $CID via gateway" >&2
-    else
-      # ZLIB compressed — pipe curl directly into decompressor (no intermediate variable)
-      EXPERIENCE=""
-      if command -v python3 &>/dev/null; then
-        EXPERIENCE=$(curl -sS --fail "$GATEWAY_URL" 2>/dev/null \
-          | python3 -c "import sys,zlib;sys.stdout.buffer.write(zlib.decompress(sys.stdin.buffer.read()))" 2>/dev/null || true)
-      fi
-      if [[ -z "$EXPERIENCE" ]] && command -v perl &>/dev/null; then
-        EXPERIENCE=$(curl -sS --fail "$GATEWAY_URL" 2>/dev/null \
-          | perl -MCompress::Zlib -e 'undef $/;my $d=uncompress(<STDIN>);print $d if defined $d' 2>/dev/null || true)
-      fi
-      if [[ -n "$EXPERIENCE" ]]; then
-        echo "[$COUNT] Fetched $CID via gateway (decompressed client-side)" >&2
+    EXPERIENCE=""
+    if curl -sS --fail "https://gateway.autonomys.xyz/file/$CID" -o "$GATEWAY_FILE" 2>/dev/null; then
+      if [[ -s "$GATEWAY_FILE" ]] && jq empty "$GATEWAY_FILE" 2>/dev/null; then
+        EXPERIENCE=$(cat "$GATEWAY_FILE")
+        echo "[$COUNT] Fetched $CID via gateway" >&2
+      else
+        EXPERIENCE=$(inflate_file "$GATEWAY_FILE" || true)
+        if [[ -n "$EXPERIENCE" ]]; then
+          echo "[$COUNT] Fetched $CID via gateway (decompressed client-side)" >&2
+        fi
       fi
     fi
   fi

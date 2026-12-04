@@ -37,6 +37,10 @@ if [[ -n "$OUTPUT" ]]; then
     echo "Error: Output path must be within home directory" >&2
     exit 1
   fi
+  if [[ -L "$OUTPUT_RESOLVED" || -d "$OUTPUT_RESOLVED" ]]; then
+    echo "Error: Output path must not be a symlink or a directory: $OUTPUT" >&2
+    exit 1
+  fi
   OUTPUT="$OUTPUT_RESOLVED"
 fi
 
@@ -61,18 +65,26 @@ if [[ -z "$OUTPUT" ]]; then
   curl -sS --fail "$AD_DOWNLOAD_URL/downloads/$CID" ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"} 2>/dev/null \
     || curl -sS --fail "$GATEWAY/file/$CID"
 else
-  # Output to file — check HTTP codes for proper error reporting
-  HTTP_CODE=$(download_to_file "$AD_DOWNLOAD_URL/downloads/$CID" "$OUTPUT" ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"})
+  # Download into a new file beside the destination, then rename it into place:
+  # curl never opens the destination path, so a symlink planted there after the
+  # check above is replaced rather than written through.
+  PARTIAL="$(mktemp "$(dirname "$OUTPUT")/.automemory-download.XXXXXX")"
+  trap 'rm -f "$PARTIAL"' EXIT
+  # mktemp creates the file 0600; give it the mode curl would have used.
+  chmod "$(printf '%o' $(( 0666 & ~$(umask) )))" "$PARTIAL"
+
+  HTTP_CODE=$(download_to_file "$AD_DOWNLOAD_URL/downloads/$CID" "$PARTIAL" ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"})
   if [[ "$HTTP_CODE" -ge 200 && "$HTTP_CODE" -lt 300 ]]; then
+    mv -f "$PARTIAL" "$OUTPUT"
     echo "Saved to: $OUTPUT" >&2
   else
-    echo "Error: API download failed (HTTP $HTTP_CODE) — trying gateway" >&2
-    HTTP_CODE=$(download_to_file "$GATEWAY/file/$CID" "$OUTPUT")
+    echo "Error: API download failed (HTTP $HTTP_CODE); trying gateway" >&2
+    HTTP_CODE=$(download_to_file "$GATEWAY/file/$CID" "$PARTIAL")
     if [[ "$HTTP_CODE" -lt 200 || "$HTTP_CODE" -ge 300 ]]; then
       echo "Error: Gateway download also failed (HTTP $HTTP_CODE)" >&2
-      rm -f "$OUTPUT"
       exit 1
     fi
-    echo "Saved to: $OUTPUT (via public gateway — file may be in compressed form)" >&2
+    mv -f "$PARTIAL" "$OUTPUT"
+    echo "Saved to: $OUTPUT (via public gateway; the file may be in compressed form)" >&2
   fi
 fi
