@@ -72,19 +72,23 @@ am_valid_cid() { [[ "${1:-}" =~ $AM_CID_RE ]]; }
 # otherwise not see the key setup saved. Reads only the last AUTO_DRIVE_API_KEY
 # line, the one that wins when the file is sourced, and never sources the file.
 # Accepts the single-quoted form automemory_save_key writes, plus bare,
-# double-quoted and "export"-prefixed values written by hand.
+# double-quoted and "export"-prefixed values written by hand. As when sourcing,
+# the value ends at its closing quote or, unquoted, at the first whitespace, so
+# a trailing "# comment" or a CRLF line ending is not read as part of the key.
 am_load_saved_key() {
   if [[ -n "${AUTO_DRIVE_API_KEY:-}" || ! -r "$AM_ENV_FILE" ]]; then return 0; fi
   local line value escaped_quote="'\\''" quote="'"
+  local single_quoted_re="^'([^']*('\\\\''[^']*)*)'" double_quoted_re='^"([^"]*)"' \
+    bare_re='^([^[:space:]]*)'
   line=$(grep -E "$AM_ENV_KEY_LINE_RE" "$AM_ENV_FILE" 2>/dev/null | tail -n 1 || true)
   [[ -n "$line" ]] || return 0
   value="${line#*AUTO_DRIVE_API_KEY=}"
-  value="${value%$'\r'}"
-  if [[ ${#value} -ge 2 && "$value" == \'*\' ]]; then
-    value="${value:1:${#value}-2}"
-    value="${value//"$escaped_quote"/$quote}"
-  elif [[ ${#value} -ge 2 && "$value" == \"*\" ]]; then
-    value="${value:1:${#value}-2}"
+  if [[ "$value" =~ $single_quoted_re ]]; then
+    value="${BASH_REMATCH[1]//"$escaped_quote"/$quote}"
+  elif [[ "$value" =~ $double_quoted_re ]]; then
+    value="${BASH_REMATCH[1]}"
+  elif [[ "$value" =~ $bare_re ]]; then
+    value="${BASH_REMATCH[1]}"
   fi
   value="${value//[[:space:]]/}"
   [[ -n "$value" ]] || return 0
