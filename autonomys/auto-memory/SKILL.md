@@ -91,7 +91,7 @@ The API key is required for uploading, saving memories, and recalling the memory
 
 ### Workspace
 
-`save-memory` and `recall-chain` use the agent workspace: they keep the chain state in its `memory/automemory-state.json` and pin the latest CID in its `MEMORY.md`. They find it the way OpenClaw finds the default agent's workspace: that agent's `workspace` in OpenClaw's config file, then `agents.defaults.workspace`, then `$OPENCLAW_WORKSPACE_DIR`, then `~/.openclaw/workspace` (`~/.openclaw/workspace-<name>` under a profile).
+`save-memory` and `recall-chain` use the agent workspace: they keep the chain state in its `memory/automemory-state.json`, pin the latest CID in its `MEMORY.md`, and read the agent's name from its `IDENTITY.md`. They find it the way OpenClaw finds the default agent's workspace: that agent's `workspace` in OpenClaw's config file, then `agents.defaults.workspace`, then `$OPENCLAW_WORKSPACE_DIR`, then `~/.openclaw/workspace` (`~/.openclaw/workspace-<name>` under a profile).
 
 Set `OPENCLAW_WORKSPACE` to the workspace path when that lookup can't see it: for an agent other than the default one, or with a config file that is not plain JSON.
 
@@ -150,7 +150,7 @@ Creates a memory experience with the Autonomys Agents header/data structure:
 
 - If the first argument is a **file path**, its JSON contents become the `data` payload.
 - If the first argument is a **plain string**, it is wrapped as `{"type": "memory", "content": "..."}`.
-- `--agent-name` — set the agent name in the header (default: `openclaw-agent` or `$AGENT_NAME`)
+- `--agent-name`: set the agent name recorded in the header and in the uploaded filename. Defaults to `$AGENT_NAME`, then the **Name** in the workspace's `IDENTITY.md` (see [Workspace](#workspace)), then `openclaw-agent`. OpenClaw agents can leave it out; on a runtime without `IDENTITY.md`, pass your own name.
 - `--state-file` — override the state file location
 
 Uploads to Auto Drive and updates the state file with the new head CID. Also pins the latest CID to `MEMORY.md` if that file exists in the workspace.
@@ -219,13 +219,13 @@ What you store in the chain is up to you — lightweight notes, full file snapsh
 → Run `bash scripts/automemory-upload.sh /path/to/data.json --json --compress`
 
 **User:** "My soul.md has changed — save it permanently"
-→ Run `bash scripts/automemory-save-memory.sh /path/to/soul.md --agent-name my-agent`
+→ Run `bash scripts/automemory-save-memory.sh /path/to/soul.md`
 
 **User:** "Save a memory that we decided to use React for the frontend"
 → Run `bash scripts/automemory-save-memory.sh "Decision: using React for frontend. Reason: team familiarity and component reuse."`
 
 **User:** "Save a structured memory"
-→ Create a JSON file, then run `bash scripts/automemory-save-memory.sh /tmp/milestone.json --agent-name my-agent`
+→ Create a JSON file, then run `bash scripts/automemory-save-memory.sh /tmp/milestone.json`
 
 **User:** "Resurrect my memory chain"
 → Run `bash scripts/automemory-recall-chain.sh`

@@ -2,7 +2,7 @@
 # Save a memory experience to Auto Drive as part of the linked list chain
 # Usage: automemory-save-memory.sh <data_file_or_string> [--agent-name NAME] [--state-file PATH]
 # Env: AUTO_DRIVE_API_KEY (required),
-#      AGENT_NAME (optional, default: openclaw-agent),
+#      AGENT_NAME (optional, default: the Name in the workspace's IDENTITY.md, else openclaw-agent),
 #      OPENCLAW_WORKSPACE (optional, default: the workspace OpenClaw uses, see am_workspace_dir in _lib.sh)
 # Output: JSON with cid, previousCid, chainLength (stdout)
 #
@@ -16,8 +16,27 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/_lib.sh"
 am_warn_git_bash
 am_require_tools curl jq
+
+# Print the agent's name from an OpenClaw IDENTITY.md, read the way OpenClaw
+# reads it: any "Name: value" line, ignoring a list dash and markdown emphasis
+# around the label and value, skipping the template placeholder, last one wins.
+identity_name() {
+  # shellcheck disable=SC2016 # backticks are literal Markdown, not shell expansion
+  local re='^[[:space:]]*(-[[:space:]]*)?[*_`[:space:]]*[Nn][Aa][Mm][Ee][*_`[:space:]]*:[*_`[:space:]]*(.*[^*_`[:space:]])'
+  local line name=""
+  [[ -f "$1" ]] || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ "$line" =~ $re ]] || continue
+    case "${BASH_REMATCH[2]}" in
+      "pick something you like"|"(pick something you like)") continue ;;
+    esac
+    name="${BASH_REMATCH[2]}"
+  done < "$1"
+  printf '%s' "$name"
+}
+
 INPUT="${1:?Usage: automemory-save-memory.sh <data_file_or_string> [--agent-name NAME] [--state-file PATH]}"
-AGENT_NAME="${AGENT_NAME:-openclaw-agent}"
+AGENT_NAME="${AGENT_NAME:-}"
 WORKSPACE="$(am_workspace_dir)"
 STATE_FILE="$WORKSPACE/memory/automemory-state.json"
 STATE_FILE_EXPLICIT=false
@@ -34,6 +53,11 @@ while [[ $# -gt 0 ]]; do
     *) shift ;;
   esac
 done
+
+if [[ -z "$AGENT_NAME" ]]; then
+  AGENT_NAME="$(identity_name "$WORKSPACE/IDENTITY.md")"
+  AGENT_NAME="${AGENT_NAME:-openclaw-agent}"
+fi
 
 # Validate explicit --state-file: reject traversal, resolve physically, verify within $HOME.
 # Skipped for the default path, which comes from OpenClaw's own config and env vars.
