@@ -5,7 +5,7 @@
 #      OPENCLAW_WORKSPACE (optional, default: $HOME/.openclaw/workspace)
 # Output: JSON with cid, previousCid, chainLength (stdout)
 #
-# If the first argument is a JSON file, its contents are used as the data payload.
+# If the first argument is a file holding a single JSON value, it is used as the data payload.
 # Any other text file (e.g. soul.md) is wrapped as {"type":"memory","filename":"...","content":"..."}.
 # If the first argument is a plain string, it is wrapped as {"type":"memory","content":"..."}.
 
@@ -74,7 +74,8 @@ fi
 
 # Determine if input is a file or a string
 if [[ -f "$INPUT" ]]; then
-  if jq empty "$INPUT" 2>/dev/null; then
+  # Exactly one JSON value: an empty file or JSON Lines would make --argjson below fail.
+  if [[ $(jq -s length "$INPUT" 2>/dev/null) == 1 ]]; then
     DATA_JSON=$(cat "$INPUT")
   # A NUL byte marks a binary file. Checked with tr rather than `file`, which slim
   # container images such as node:22-slim and ubuntu:24.04 don't include.
