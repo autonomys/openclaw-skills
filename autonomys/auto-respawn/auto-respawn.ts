@@ -196,7 +196,7 @@ async function handleAnchor(flags: Record<string, string>): Promise<void> {
   try {
     const signer = createEvmSigner(privateKey, provider)
     const contract = getMemoryChainContract(signer, network)
-    const result = await anchorCid(contract, cid, evmAddress, network)
+    const result = await anchorCid(contract, cid, evmAddress, network, from)
 
     if (isMainnet(network)) {
       result.warning = 'This was a mainnet transaction on Auto-EVM with real AI3 tokens.'
@@ -333,7 +333,7 @@ async function handleBalances(flags: Record<string, string>, positional: string[
 
     const [consensus, evm] = await Promise.all([
       queryBalance(api, info.address, network),
-      queryEvmBalance(provider, info.evmAddress, network),
+      queryEvmBalance(provider, info.evmAddress, network, target),
     ])
 
     output({
@@ -347,6 +347,7 @@ async function handleBalances(flags: Record<string, string>, positional: string[
       evm: {
         address: evm.evmAddress,
         balance: evm.balance,
+        hint: evm.hint,
       },
       network,
       symbol: consensus.symbol,
@@ -367,16 +368,18 @@ async function handleEvmBalance(flags: Record<string, string>, positional: strin
   const network = resolveNetwork(flags.network)
 
   let evmAddress: string
+  let walletName: string | undefined
   if (isEvmAddress(target)) {
     evmAddress = normalizeEvmAddress(target)
   } else {
     evmAddress = await loadEvmAddress(target)
+    walletName = target
   }
 
   const provider = connectEvmProvider(network)
 
   try {
-    const result = await queryEvmBalance(provider, evmAddress, network)
+    const result = await queryEvmBalance(provider, evmAddress, network, walletName)
     output(result)
   } finally {
     await disconnectEvmProvider(provider)

@@ -36,7 +36,7 @@ required_environment_variables:
   - name: AUTO_DRIVE_API_KEY
     prompt: "Auto Drive API key"
     help: "https://ai3.storage — sign in with Google/GitHub, then Developers → Create API Key"
-    required_for: [upload, save-memory, recall-chain]
+    required_for: [upload, save-memory]
 ---
 
 # Auto-Memory Skill
@@ -46,7 +46,7 @@ Permanent decentralized memory on the Autonomys Network with linked-list memory 
 ## What This Skill Does
 
 1. **Upload files** to Auto Drive and get back a CID (Content Identifier) — a permanent, immutable address on the Autonomys distributed storage network.
-2. **Download files** from Auto Drive using a CID — uses the authenticated API if a key is set, otherwise falls back to the public gateway.
+2. **Download files** from Auto Drive using a CID, with no API key needed.
 3. **Save memories as a chain** — each memory entry is a JSON experience with a `header.previousCid` pointer, forming a linked list stored permanently on-chain.
 4. **Resurrect from a chain** — given the latest CID, walk the chain backwards to reconstruct full agent history.
 
@@ -72,7 +72,7 @@ Requires an `AUTO_DRIVE_API_KEY`. Run the guided setup script for the easiest pa
 bash scripts/setup-auto-memory.sh
 ```
 
-This opens [explorer.ai3.storage](https://explorer.ai3.storage/mainnet/drive/developers) in your browser, prompts for the key, saves it to `~/.openclaw/.env`, and verifies the connection.
+This opens [explorer.ai3.storage](https://explorer.ai3.storage/mainnet/drive/developers) in your browser, prompts for the key, saves it to `~/.openclaw/.env` and `~/.openclaw/openclaw.json`, and verifies the connection. The scripts read the key from `~/.openclaw/.env` whenever `AUTO_DRIVE_API_KEY` is not set, so they work straight away, before any gateway restart.
 
 **Manual setup:**
 
@@ -87,7 +87,7 @@ Then set the key via:
 - **Environment:** `export AUTO_DRIVE_API_KEY=your_key_here`
 - **OpenClaw config:** `skills.entries.auto-memory.apiKey`
 
-The API key is required for uploading, saving memories, and recalling the memory chain. It is optional for general file downloads — without it, the public gateway is used and files are returned as stored (i.e. compressed files will not be decompressed).
+The API key is required for uploading and saving memories. Downloading files and recalling the memory chain work without one, through the public download API.
 
 ## Core Operations
 
@@ -111,7 +111,7 @@ Returns the CID on stdout. Requires `AUTO_DRIVE_API_KEY`.
 bash scripts/automemory-download.sh <cid> [output_path]
 ```
 
-Downloads a file by CID. Uses the authenticated API if `AUTO_DRIVE_API_KEY` is set (decompresses server-side), otherwise uses the public gateway (files returned as stored). If `output_path` is omitted, outputs to stdout.
+Downloads a file by CID through the public download API, which decompresses server-side and needs no API key. If that fails, it falls back to the public gateway, which returns files as stored (compressed files stay compressed). If `output_path` is omitted, outputs to stdout.
 
 ### Save a Memory Entry
 
@@ -136,7 +136,8 @@ Creates a memory experience with the Autonomys Agents header/data structure:
 }
 ```
 
-- If the first argument is a **file path**, its JSON contents become the `data` payload.
+- If the first argument is a **JSON file** holding a single JSON value, its contents become the `data` payload.
+- If the first argument is any other **text file** (such as `soul.md`, a JSON Lines file, or an empty file), it is wrapped as `{"type": "memory", "filename": "soul.md", "content": "..."}`. Binary files are rejected: upload them with `automemory-upload.sh`, then save a memory that records the CID.
 - If the first argument is a **plain string**, it is wrapped as `{"type": "memory", "content": "..."}`.
 - `--agent-name` — set the agent name in the header (default: `openclaw-agent` or `$AGENT_NAME`)
 - `--state-file` — override the state file location
@@ -152,14 +153,15 @@ Returns structured JSON on stdout:
 ### Recall the Full Chain
 
 ```bash
-bash scripts/automemory-recall-chain.sh [cid] [--limit N] [--output-dir DIR]
+bash scripts/automemory-recall-chain.sh [cid] [--limit N] [--output-dir DIR] [--restore-state]
 ```
 
 If no CID is given, reads the latest CID from the state file.
-Walks the linked list from newest to oldest, outputting each experience as JSON.
+Walks the linked list from newest to oldest, outputting each experience as JSON. No API key is needed.
 
 - `--limit N` — maximum entries to retrieve (default: 50)
 - `--output-dir DIR` — save each entry as a numbered JSON file instead of printing to stdout
+- `--restore-state`: write the recalled CID to the state file as the chain head, so the next `automemory-save-memory.sh` continues this chain. **Always pass it when recovering your own chain on a machine that lost its state**: without it, the next save starts a new chain with no link to the recovered history.
 
 Supports both `header.previousCid` (Autonomys Agents format) and root-level `previousCid` for backward compatibility.
 
@@ -219,6 +221,10 @@ What you store in the chain is up to you — lightweight notes, full file snapsh
 → Run `bash scripts/automemory-recall-chain.sh`
 → Rebuild identity and context from genesis to present
 
+**User:** "I'm on a new machine, here is my last CID" (or the CID came from auto-respawn's `gethead`)
+→ Run `bash scripts/automemory-recall-chain.sh bafk...xyz --restore-state`
+→ Rebuild identity and context; new memories now continue the same chain
+
 **User:** "Download bafk...abc from Autonomys"
 → Run `bash scripts/automemory-download.sh bafk...abc ./downloaded_file`
 
@@ -226,11 +232,13 @@ What you store in the chain is up to you — lightweight notes, full file snapsh
 
 If the **auto-respawn** skill is also installed, anchor the new head CID on-chain after every memory save. This ensures the on-chain pointer always reflects the latest memory state, enabling full resurrection from just an EVM address.
 
-After each `automemory-save-memory.sh` call, run:
+After each `automemory-save-memory.sh` call, run this from the auto-respawn skill's directory (`skills/respawn/` for a ClawHub install), not this one:
 
 ```bash
 npx tsx auto-respawn.ts anchor --from <wallet-name> --cid <new-cid>
 ```
+
+To recover after losing all local state, get the head CID with auto-respawn's `gethead`, then run `bash scripts/automemory-recall-chain.sh <cid> --restore-state` here.
 
 This completes the resurrection loop: permanent storage (auto-memory) + on-chain discovery (auto-respawn). Without anchoring, a new instance would need the head CID from some other source to walk the chain.
 
@@ -238,7 +246,7 @@ This completes the resurrection loop: permanent storage (auto-memory) + on-chain
 
 - All data stored via Auto Drive is **permanent and public** by default. Do not store secrets, private keys, or sensitive personal data.
 - The free API key has a **20 MB per month upload limit** on mainnet. Downloads are unlimited. Check remaining credits via `GET /accounts/@me` or run `bash scripts/verify-setup.sh`.
-- An API key is required for uploads, memory saves, and chain recall. General file downloads work without one via the public gateway, but compressed files will not be decompressed.
+- An API key is required for uploads and memory saves. Downloads and chain recall work without one.
 - The memory state file tracks `lastCid`, `lastUploadTimestamp`, and `chainLength`. Back up the `lastCid` value — it's your resurrection key.
 - The `automemory-save-memory.sh` script **automatically pins the latest CID to `MEMORY.md`** if the file exists in the workspace. It creates an `## Auto-Memory Chain` section and updates it on each save. You do not need to track the latest CID in MEMORY.md manually — the script handles this.
 - Files are uploaded in a single chunk. The free tier's 20 MB/month limit is effectively a per-file ceiling — keep individual uploads well under that to preserve your monthly budget.

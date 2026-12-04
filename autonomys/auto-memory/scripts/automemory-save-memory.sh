@@ -5,7 +5,8 @@
 #      OPENCLAW_WORKSPACE (optional, default: $HOME/.openclaw/workspace)
 # Output: JSON with cid, previousCid, chainLength (stdout)
 #
-# If the first argument is a file path, its contents are used as the data payload.
+# If the first argument is a file holding a single JSON value, it is used as the data payload.
+# Any other text file (e.g. soul.md) is wrapped as {"type":"memory","filename":"...","content":"..."}.
 # If the first argument is a plain string, it is wrapped as {"type":"memory","content":"..."}.
 
 set -euo pipefail
@@ -64,6 +65,7 @@ if [[ "$STATE_FILE_EXPLICIT" == true ]]; then
   STATE_FILE="$STATE_FILE_CHECK"
 fi
 
+am_load_saved_key
 if [[ -z "${AUTO_DRIVE_API_KEY:-}" ]]; then
   echo "Error: AUTO_DRIVE_API_KEY not set." >&2
   echo "Get a free key at https://ai3.storage (sign in with Google/GitHub → Developers → Create API Key)" >&2
@@ -72,12 +74,18 @@ fi
 
 # Determine if input is a file or a string
 if [[ -f "$INPUT" ]]; then
-  # Validate it's JSON
-  if ! jq empty "$INPUT" 2>/dev/null; then
-    echo "Error: Data file is not valid JSON: $INPUT" >&2
+  # Exactly one JSON value: an empty file or JSON Lines would make --argjson below fail.
+  if [[ $(jq -s length "$INPUT" 2>/dev/null) == 1 ]]; then
+    DATA_JSON=$(cat "$INPUT")
+  # A NUL byte marks a binary file. Checked with tr rather than `file`, which slim
+  # container images such as node:22-slim and ubuntu:24.04 don't include.
+  elif [[ $(LC_ALL=C tr -d '\000' <"$INPUT" | wc -c) -ne $(wc -c <"$INPUT") ]]; then
+    echo "Error: $INPUT is a binary file. Upload it with automemory-upload.sh, then save a memory that records its CID." >&2
     exit 1
+  else
+    DATA_JSON=$(jq -n --rawfile content "$INPUT" --arg filename "$(basename "$INPUT")" \
+      '{type: "memory", filename: $filename, content: $content}')
   fi
-  DATA_JSON=$(cat "$INPUT")
 else
   # Wrap the plain string as a simple memory object
   DATA_JSON=$(jq -n --arg content "$INPUT" '{type: "memory", content: $content}')
