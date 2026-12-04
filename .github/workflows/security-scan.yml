@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
   schedule:
-    # Nightly: picks up new Hermes scanner rules while the repo is idle.
+    # Nightly: picks up new Hermes scanner rules and ClawHub re-audits while the repo is idle.
     - cron: '29 6 * * *'
   workflow_dispatch:
 
@@ -44,9 +44,34 @@ jobs:
           persist-credentials: false
       - run: bash .github/scripts/hermes-skill-scan.sh nousresearch/hermes-agent:latest
 
+  clawhub-audit:
+    name: ClawHub audit (${{ matrix.ref }})
+    # ClawHub audits published versions only, which a pull request cannot change.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        ref:
+          - 0xautonomys/permanent-memory
+          - 0xautonomys/respawn
+          - jim-counter/auto-memory
+          - jim-counter/auto-respawn
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - env:
+          REF: ${{ matrix.ref }}
+        run: bash .github/scripts/clawhub-audit.sh "$REF"
+
   report-failure:
     name: Report nightly failure
-    needs: [hermes-pinned, hermes-latest]
+    needs: [hermes-pinned, hermes-latest, clawhub-audit]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:

@@ -74,9 +74,10 @@ GitHub Actions runs on PRs and pushes to `main` (`.github/workflows/ci.yml`):
 
 ### Security scans
 
-`.github/workflows/security-scan.yml` checks that both skills keep the best rating from Hermes Agent's security scanner. It needs no secrets.
+`.github/workflows/security-scan.yml` checks that both skills keep the best rating from the security scanners that Hermes Agent and ClawHub run. It needs no secrets.
 
 - **Hermes install scan**, on PRs, pushes to `main`, and nightly: runs the scanner Hermes uses before installing a skill (`tools/skills_guard.py`) on both skills, laid out the way ClawHub ships them and treated as a community skill. It fails if Hermes would block the install or reports any finding above LOW. The scan uses a Hermes release pinned in `HERMES_IMAGE`. The nightly run also tries the latest release; when that passes, move the pin forward.
+- **ClawHub audit**, nightly: ClawHub audits every published version with its own scanners and an AI review. `.github/scripts/clawhub-audit.sh` reads that audit for all four listings and fails unless it is rated clean with no warnings. A pull request can't be checked this way, because ClawHub only audits published versions.
 
 A failed nightly run opens a tracking issue.
 
@@ -150,6 +151,7 @@ Skills are published to [ClawHub](https://docs.openclaw.ai) via `.github/workflo
    - Resolves the skill directory (`autonomys/auto-memory` or `autonomys/auto-respawn`)
    - Validates that `SKILL.md` exists in the directory
    - Publishes to both ClawHub accounts (primary `0xautonomys` and legacy `jim-counter`)
+   - Waits for ClawHub's security audit of the new version on both listings (usually 10 to 20 minutes) and fails if either is not rated clean with no warnings. The version stays published either way; the failure points at what the audit found.
 
 ### Supported skills
 
