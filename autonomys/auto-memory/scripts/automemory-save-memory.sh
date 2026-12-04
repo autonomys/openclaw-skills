@@ -17,20 +17,40 @@ source "$SCRIPT_DIR/_lib.sh"
 am_warn_git_bash
 am_require_tools curl jq
 
-# Print the agent's name from an OpenClaw IDENTITY.md, read the way OpenClaw
-# reads it: any "Name: value" line, ignoring a list dash and markdown emphasis
-# around the label and value, skipping the template placeholder, last one wins.
+# Return 0 if $1 is a placeholder from OpenClaw's IDENTITY.md template, compared
+# the way OpenClaw compares them: case, extra spaces, parentheses and en or em
+# dashes ignored.
+identity_placeholder() {
+  local value
+  value="$(printf '%s' "$1" | LC_ALL=C tr -s '[:space:]' ' ' | LC_ALL=C tr '[:upper:]' '[:lower:]')"
+  value="${value# }"; value="${value% }"
+  if [[ "$value" == \(*\) ]]; then
+    value="${value#\(}"; value="${value%\)}"; value="${value# }"; value="${value% }"
+  fi
+  value="${value//$'\342\200\223'/-}"
+  value="${value//$'\342\200\224'/-}"
+  case "$value" in
+    "not set yet" | "pick something you like" \
+      | "ai? robot? familiar? ghost in the machine? something weirder?" \
+      | "how do you come across? sharp? warm? chaotic? calm?" \
+      | "your signature - pick one that feels right" \
+      | "workspace-relative path, http(s) url, or data uri") return 0 ;;
+  esac
+  return 1
+}
+
+# Print the agent's name from an OpenClaw IDENTITY.md: the value of the last
+# "Name:" line that isn't a placeholder, ignoring a list dash and Markdown
+# emphasis around the label and value.
 identity_name() {
   # shellcheck disable=SC2016 # backticks are literal Markdown, not shell expansion
   local re='^[[:space:]]*(-[[:space:]]*)?[*_`[:space:]]*[Nn][Aa][Mm][Ee][*_`[:space:]]*:[*_`[:space:]]*(.*[^*_`[:space:]])'
-  local line name=""
+  local line value name=""
   [[ -f "$1" ]] || return 0
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ "$line" =~ $re ]] || continue
-    case "${BASH_REMATCH[2]}" in
-      "pick something you like"|"(pick something you like)") continue ;;
-    esac
-    name="${BASH_REMATCH[2]}"
+    value="${BASH_REMATCH[2]}"
+    identity_placeholder "$value" || name="$value"
   done < "$1"
   printf '%s' "$name"
 }
