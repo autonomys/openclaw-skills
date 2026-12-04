@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Save a memory experience to Auto Drive as part of the linked list chain
 # Usage: automemory-save-memory.sh <data_file_or_string> [--agent-name NAME] [--state-file PATH]
-# Env: AUTO_DRIVE_API_KEY (required), AGENT_NAME (optional, default: openclaw-agent),
-#      OPENCLAW_WORKSPACE (optional, default: $HOME/.openclaw/workspace)
+# Env: AUTO_DRIVE_API_KEY (required),
+#      AGENT_NAME (optional, default: openclaw-agent),
+#      OPENCLAW_WORKSPACE (optional, default: the workspace OpenClaw uses, see am_workspace_dir in _lib.sh)
 # Output: JSON with cid, previousCid, chainLength (stdout)
 #
 # If the first argument is a file path, its contents are used as the data payload.
@@ -17,7 +18,8 @@ am_warn_git_bash
 am_require_tools curl jq
 INPUT="${1:?Usage: automemory-save-memory.sh <data_file_or_string> [--agent-name NAME] [--state-file PATH]}"
 AGENT_NAME="${AGENT_NAME:-openclaw-agent}"
-STATE_FILE="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}/memory/automemory-state.json"
+WORKSPACE="$(am_workspace_dir)"
+STATE_FILE="$WORKSPACE/memory/automemory-state.json"
 STATE_FILE_EXPLICIT=false
 
 shift
@@ -34,7 +36,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Validate explicit --state-file: reject traversal, resolve physically, verify within $HOME.
-# Skipped for the default path which derives from a trusted env var.
+# Skipped for the default path, which comes from OpenClaw's own config and env vars.
 if [[ "$STATE_FILE_EXPLICIT" == true ]]; then
   if [[ "$STATE_FILE" == *..* ]]; then
     echo "Error: State file path must not contain '..': $STATE_FILE" >&2; exit 1
@@ -86,9 +88,13 @@ fi
 # Read previous CID and chain length from state file
 PREVIOUS_CID="null"
 CHAIN_LENGTH=0
-if [[ -f "$STATE_FILE" ]]; then
-  PREVIOUS_CID=$(jq -r '.lastCid // empty' "$STATE_FILE" 2>/dev/null || echo "null")
-  CHAIN_LENGTH=$(jq -r '.chainLength // 0' "$STATE_FILE" 2>/dev/null || echo "0")
+STATE_FILE_IN="$STATE_FILE"
+if [[ "$STATE_FILE_EXPLICIT" == false ]]; then
+  STATE_FILE_IN="$(am_state_file_to_read "$STATE_FILE")"
+fi
+if [[ -f "$STATE_FILE_IN" ]]; then
+  PREVIOUS_CID=$(jq -r '.lastCid // empty' "$STATE_FILE_IN" 2>/dev/null || echo "null")
+  CHAIN_LENGTH=$(jq -r '.chainLength // 0' "$STATE_FILE_IN" 2>/dev/null || echo "0")
   [[ -z "$PREVIOUS_CID" ]] && PREVIOUS_CID="null"
   # Reject a corrupted/tampered state file CID rather than propagating it into the chain
   if [[ "$PREVIOUS_CID" != "null" ]] && ! am_valid_cid "$PREVIOUS_CID"; then
@@ -147,7 +153,7 @@ jq -n \
 chmod 600 "$STATE_FILE"
 
 # Pin latest CID to MEMORY.md for session continuity (if it exists)
-MEMORY_FILE="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}/MEMORY.md"
+MEMORY_FILE="$WORKSPACE/MEMORY.md"
 if [[ -f "$MEMORY_FILE" ]]; then
   if grep -q "^## Auto-Memory Chain" "$MEMORY_FILE"; then
     if grep -q "^\- \*\*Latest CID:\*\*" "$MEMORY_FILE"; then

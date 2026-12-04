@@ -72,7 +72,7 @@ Requires an `AUTO_DRIVE_API_KEY`. Run the guided setup script for the easiest pa
 bash scripts/setup-auto-memory.sh
 ```
 
-This opens [explorer.ai3.storage](https://explorer.ai3.storage/mainnet/drive/developers) in your browser, prompts for the key, saves it to `~/.openclaw/.env`, and verifies the connection.
+This opens [explorer.ai3.storage](https://explorer.ai3.storage/mainnet/drive/developers) in your browser, prompts for the key, saves it to OpenClaw's config file (as `skills.entries.auto-memory.apiKey`) and its `.env`, and verifies the connection. Both are in `~/.openclaw` unless OpenClaw's environment puts them elsewhere (see [OpenClaw paths](#openclaw-paths)).
 
 **Manual setup:**
 
@@ -88,6 +88,18 @@ Then set the key via:
 - **OpenClaw config:** `skills.entries.auto-memory.apiKey`
 
 The API key is required for uploading, saving memories, and recalling the memory chain. It is optional for general file downloads — without it, the public gateway is used and files are returned as stored (i.e. compressed files will not be decompressed).
+
+### Workspace
+
+`save-memory` and `recall-chain` use the agent workspace: they keep the chain state in its `memory/automemory-state.json` and pin the latest CID in its `MEMORY.md`. They find it the way OpenClaw finds the default agent's workspace: that agent's `workspace` in OpenClaw's config file, then `agents.defaults.workspace`, then `$OPENCLAW_WORKSPACE_DIR`, then `~/.openclaw/workspace` (`~/.openclaw/workspace-<name>` under a profile).
+
+Set `OPENCLAW_WORKSPACE` to the workspace path when that lookup can't see it: for an agent other than the default one, or with a config file that is not plain JSON.
+
+A chain whose state an earlier version kept in `~/.openclaw/workspace` carries on from there until the next save writes the state into the workspace.
+
+### OpenClaw paths
+
+The scripts find OpenClaw's config file, its `.env` and the default workspace where OpenClaw does, so they honour the same variables: `OPENCLAW_HOME` in place of your home directory, `OPENCLAW_STATE_DIR` in place of `~/.openclaw`, `OPENCLAW_CONFIG_PATH` for the config file, and `OPENCLAW_PROFILE`. OpenClaw passes its environment to the commands it runs, so agents need do nothing. When you run a script yourself against an OpenClaw started with `--profile <name>`, set what that flag sets: `OPENCLAW_PROFILE=<name> OPENCLAW_STATE_DIR=~/.openclaw-<name>`.
 
 ## Core Operations
 

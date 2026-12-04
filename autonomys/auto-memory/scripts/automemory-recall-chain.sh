@@ -3,6 +3,7 @@
 # Usage: automemory-recall-chain.sh [cid] [--limit N] [--output-dir DIR] [--restore-state]
 # Output: Each experience as JSON to stdout (newest first), or to files in output dir
 # Env: AUTO_DRIVE_API_KEY (required — memories are stored compressed by default and the authenticated API decompresses server-side)
+#      OPENCLAW_WORKSPACE (optional, default: the workspace OpenClaw uses, see am_workspace_dir in _lib.sh)
 
 set -euo pipefail
 
@@ -68,7 +69,7 @@ done
 
 # If no CID from args, try state file
 if [[ -z "$CID" ]]; then
-  STATE_FILE="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}/memory/automemory-state.json"
+  STATE_FILE="$(am_state_file_to_read "$(am_workspace_dir)/memory/automemory-state.json")"
   if [[ -f "$STATE_FILE" ]]; then
     CID=$(jq -r '.lastCid // empty' "$STATE_FILE" 2>/dev/null || true)
   fi
@@ -204,7 +205,7 @@ done
 
 # Restore state file so subsequent save-memory calls continue the chain
 if [[ "$RESTORE_STATE" == true && $COUNT -gt 0 ]]; then
-  RS_STATE_FILE="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}/memory/automemory-state.json"
+  RS_STATE_FILE="$(am_workspace_dir)/memory/automemory-state.json"
   mkdir -p "$(dirname "$RS_STATE_FILE")"
   # Detect whether traversal was truncated by --limit (chain may be longer than $COUNT)
   TRUNCATED=false
