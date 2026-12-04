@@ -56,7 +56,7 @@ The recall script also supports root-level `previousCid` for backward compatibil
 
 ## Local State
 
-The state file (default: `$OPENCLAW_WORKSPACE/memory/automemory-state.json`) tracks the current chain head:
+The state file (default: `memory/automemory-state.json` in the agent workspace; see the Workspace section of SKILL.md) tracks the current chain head:
 
 ```json
 {
