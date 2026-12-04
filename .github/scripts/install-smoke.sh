@@ -118,6 +118,41 @@ else
   fail "save-memory did not reach the upload step (exit $RC)"
 fi
 
+# Only from the checkout: the published skill (1.1.1) predates these lookups.
+if [[ "$SOURCE" == "checkout" ]]; then
+  echo '- **Name:** Smoke Agent' > "$WORKSPACE/IDENTITY.md"
+  run_in "$MEMORY_DIR" env AUTO_DRIVE_API_KEY=install-smoke-invalid-key \
+    "$SKILL_BASH" scripts/automemory-save-memory.sh "install smoke test"
+  if grep -q "Creating upload for 'auto-memory-SmokeAgent-" "$ERR"; then
+    pass "save-memory names the upload after the agent in IDENTITY.md"
+  else
+    fail "save-memory did not take the agent name from IDENTITY.md (exit $RC)"
+  fi
+
+  # An OpenClaw moved by OPENCLAW_STATE_DIR, whose config names the workspace,
+  # and a chain whose state an earlier version kept in ~/.openclaw/workspace.
+  LOOKUP_HOME="$SMOKE_HOME/lookup-home"
+  LOOKUP_WORKSPACE="$LOOKUP_HOME/agent-workspace"
+  LEGACY_STATE="$LOOKUP_HOME/.openclaw/workspace/memory/automemory-state.json"
+  mkdir -p "$LOOKUP_HOME/state" "$LOOKUP_WORKSPACE" "$(dirname "$LEGACY_STATE")"
+  jq -n --arg ws "$LOOKUP_WORKSPACE" '{agents: {defaults: {workspace: $ws}}}' >"$LOOKUP_HOME/state/openclaw.json"
+  echo '- **Name:** Lookup Agent' > "$LOOKUP_WORKSPACE/IDENTITY.md"
+  echo '{"lastCid": "bafkr6iesmoketestaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "chainLength": 1}' >"$LEGACY_STATE"
+  run_in "$MEMORY_DIR" env HOME="$LOOKUP_HOME" OPENCLAW_STATE_DIR="$LOOKUP_HOME/state" \
+    AUTO_DRIVE_API_KEY=install-smoke-invalid-key \
+    "$SKILL_BASH" scripts/automemory-save-memory.sh "install smoke test"
+  if grep -q "Creating upload for 'auto-memory-LookupAgent-" "$ERR"; then
+    pass "save-memory finds the workspace in the config under OPENCLAW_STATE_DIR"
+  else
+    fail "save-memory did not use the workspace from the config under OPENCLAW_STATE_DIR (exit $RC)"
+  fi
+  if grep -qF "continuing from $LEGACY_STATE" "$ERR"; then
+    pass "save-memory continues a chain from the state an earlier version kept"
+  else
+    fail "save-memory did not continue the chain from the earlier state (exit $RC)"
+  fi
+fi
+
 section "auto-respawn (respawn)"
 
 run_in "$RESPAWN_DIR" "$SKILL_BASH" setup.sh
