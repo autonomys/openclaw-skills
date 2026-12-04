@@ -53,6 +53,16 @@ download_to_file() {
   echo "$RESPONSE" | tail -1
 }
 
+# mv moves the file into a directory, or a symlink to one, that appeared at the
+# destination during the download, so check the destination again first.
+place_download() {
+  if [[ -L "$OUTPUT" || -d "$OUTPUT" ]]; then
+    echo "Error: Output path became a symlink or a directory during the download: $OUTPUT" >&2
+    exit 1
+  fi
+  mv -f "$PARTIAL" "$OUTPUT"
+}
+
 # Send auth headers when API key is available (gives user-level access);
 # the download API is public either way and handles server-side decompression.
 AUTH_ARGS=()
@@ -65,9 +75,8 @@ if [[ -z "$OUTPUT" ]]; then
   curl -sS --fail "$AD_DOWNLOAD_URL/downloads/$CID" ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"} 2>/dev/null \
     || curl -sS --fail "$GATEWAY/file/$CID"
 else
-  # Download into a new file beside the destination, then rename it into place:
-  # curl never opens the destination path, so a symlink planted there after the
-  # check above is replaced rather than written through.
+  # Download into a new file beside the destination and rename it into place
+  # afterwards, so curl never writes through the destination path.
   PARTIAL="$(mktemp "$(dirname "$OUTPUT")/.automemory-download.XXXXXX")"
   trap 'rm -f "$PARTIAL"' EXIT
   # mktemp creates the file 0600; give it the mode curl would have used.
@@ -75,7 +84,7 @@ else
 
   HTTP_CODE=$(download_to_file "$AD_DOWNLOAD_URL/downloads/$CID" "$PARTIAL" ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"})
   if [[ "$HTTP_CODE" -ge 200 && "$HTTP_CODE" -lt 300 ]]; then
-    mv -f "$PARTIAL" "$OUTPUT"
+    place_download
     echo "Saved to: $OUTPUT" >&2
   else
     echo "Error: API download failed (HTTP $HTTP_CODE); trying gateway" >&2
@@ -84,7 +93,7 @@ else
       echo "Error: Gateway download also failed (HTTP $HTTP_CODE)" >&2
       exit 1
     fi
-    mv -f "$PARTIAL" "$OUTPUT"
+    place_download
     echo "Saved to: $OUTPUT (via public gateway; the file may be in compressed form)" >&2
   fi
 fi
