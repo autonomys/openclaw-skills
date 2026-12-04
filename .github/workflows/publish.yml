@@ -9,6 +9,10 @@ jobs:
   publish:
     name: Publish to ClawHub
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+      new_slug: ${{ steps.meta.outputs.new_slug }}
+      legacy_slug: ${{ steps.meta.outputs.legacy_slug }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -80,3 +84,29 @@ jobs:
             --name "${{ steps.meta.outputs.name }}" \
             --version "${{ steps.tag.outputs.version }}" \
             --tags "${{ steps.meta.outputs.tags }}"
+
+  audit:
+    name: ClawHub security audit (${{ matrix.ref }})
+    needs: publish
+    runs-on: ubuntu-latest
+    # ClawHub takes 10 to 20 minutes to audit a new version.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        ref:
+          - 0xautonomys/${{ needs.publish.outputs.new_slug }}
+          - jim-counter/${{ needs.publish.outputs.legacy_slug }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - env:
+          REF: ${{ matrix.ref }}
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: bash .github/scripts/clawhub-audit.sh "$REF" "$VERSION"
