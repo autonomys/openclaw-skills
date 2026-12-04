@@ -113,7 +113,7 @@ attempt() {
   return 1
 }
 
-respawn() { npx --no-install tsx auto-respawn.ts "$@"; }
+respawn() { node --import tsx auto-respawn.ts "$@"; }
 memory() {
   local script="$1"
   shift

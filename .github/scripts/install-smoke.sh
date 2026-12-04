@@ -133,7 +133,7 @@ else
   fail "passphrase file missing, empty, or readable by others"
 fi
 
-respawn() { npx --no-install tsx auto-respawn.ts "$@"; }
+respawn() { node --import tsx auto-respawn.ts "$@"; }
 
 run_in "$RESPAWN_DIR" respawn wallet create --name smoke </dev/null
 EVM_ADDRESS="$(jq -r '.evmAddress // empty' "$OUT" 2>/dev/null || true)"
