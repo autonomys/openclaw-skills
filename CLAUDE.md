@@ -70,7 +70,9 @@ GitHub Actions runs on PRs and pushes to `main` (`.github/workflows/ci.yml`):
 
 `.github/workflows/resurrection-loop.yml` runs `.github/scripts/resurrection-loop.sh` nightly against live services: in a throwaway HOME it saves two memories to Auto Drive, anchors the head CID on the Chronos MemoryChain contract, wipes HOME, then recovers both memories through `gethead` and `automemory-recall-chain.sh`. It reads the `AUTO_DRIVE_API_KEY_CI` and `CHRONOS_CI_WALLET_MNEMONIC` secrets and skips with a notice when either is missing. Keep it Chronos-only: it must never write to mainnet. Neither secret may reach logs or the environment of npm or tsx, and the recovery phrase must never reach argv. The API key does appear on curl's argv inside auto-memory's own scripts, which pass it as a header. README.md covers creating the secrets and topping up the wallet.
 
-Both scripts get the ClawHub layout from `lay_out_like_clawhub` in `.github/scripts/_clawhub-layout.sh`; reuse it for any new install test. CI lints that file directly, because shellcheck never reports warnings inside a sourced file.
+`.github/workflows/security-scan.yml` runs `.github/scripts/hermes-skill-scan.sh` on PRs, pushes to `main`, and nightly. It runs Hermes Agent's pre-install scanner (`tools/skills_guard.py`, inside the `HERMES_IMAGE` Docker image pinned by digest) on both skills in the ClawHub layout, and fails when Hermes would block the install or reports anything above LOW. The one LOW finding, on the `allowed-tools:` line, is expected: ClawHub's audit asks for that line. The nightly run also scans with the latest Hermes release (move the pin forward once that passes) and opens a tracking issue when anything fails.
+
+These scripts get the ClawHub layout from `lay_out_like_clawhub` in `.github/scripts/_clawhub-layout.sh`; reuse it for any new install test. CI lints that file directly, because shellcheck never reports warnings inside a sourced file.
 
 ## Code conventions
 
