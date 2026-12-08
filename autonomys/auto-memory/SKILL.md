@@ -95,7 +95,7 @@ The API key is required for uploading, saving memories, and recalling the memory
 
 Set `OPENCLAW_WORKSPACE` to the workspace path when the skill is installed outside the agent's workspace, such as in a shared skills directory, and the agent doesn't use the default workspace.
 
-A chain whose state an earlier version kept in `~/.openclaw/workspace` carries on from there until the next save writes the state into the workspace.
+A chain whose state an earlier version kept in `~/.openclaw/workspace` carries on in the first workspace that saves a memory, unless an agent works in `~/.openclaw/workspace` itself, which keeps it. Any other workspace starts a new chain; to continue an existing one there, run `automemory-recall-chain.sh <cid> --restore-state` first.
 
 ### OpenClaw paths
 

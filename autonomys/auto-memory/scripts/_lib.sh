@@ -109,38 +109,51 @@ fi
 
 AM_SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# Return 0 if directory $1 holds one of the files OpenClaw creates in every
+# agent workspace.
+am_is_agent_workspace() {
+  local file
+  for file in AGENTS.md SOUL.md IDENTITY.md USER.md; do
+    [[ -f "$1/$file" ]] && return 0
+  done
+  return 1
+}
+
 # Print the agent workspace: the one this skill is installed in, when the skill
-# sits at <workspace>/skills/<name> and that directory holds one of the files
-# OpenClaw creates in every agent workspace; else $OPENCLAW_WORKSPACE_DIR; else
-# <state dir>/workspace, OpenClaw's default. $OPENCLAW_WORKSPACE overrides all
-# of these.
+# sits at <workspace>/skills/<name> in an agent workspace; else
+# $OPENCLAW_WORKSPACE_DIR; else <state dir>/workspace, OpenClaw's default.
+# $OPENCLAW_WORKSPACE overrides all of these.
 # Usage: WORKSPACE="$(am_workspace_dir)"
 am_workspace_dir() {
   if [[ -n "${OPENCLAW_WORKSPACE:-}" ]]; then
     printf '%s\n' "$OPENCLAW_WORKSPACE"
     return
   fi
-  local skills_dir="${AM_SKILL_DIR%/*}" file
-  if [[ "${skills_dir##*/}" == skills ]]; then
-    for file in AGENTS.md SOUL.md IDENTITY.md USER.md; do
-      if [[ -f "${skills_dir%/*}/$file" ]]; then
-        printf '%s\n' "${skills_dir%/*}"
-        return
-      fi
-    done
+  local skills_dir="${AM_SKILL_DIR%/*}"
+  if [[ "${skills_dir##*/}" == skills ]] && am_is_agent_workspace "${skills_dir%/*}"; then
+    printf '%s\n' "${skills_dir%/*}"
+    return
   fi
   printf '%s\n' "${OPENCLAW_WORKSPACE_DIR:-$AM_STATE_DIR/workspace}"
 }
 
 # Earlier versions kept chain state here whatever workspace OpenClaw used.
-AM_LEGACY_STATE_FILE="$HOME/.openclaw/workspace/memory/automemory-state.json"
+AM_LEGACY_WORKSPACE="$HOME/.openclaw/workspace"
+AM_LEGACY_STATE_FILE="$AM_LEGACY_WORKSPACE/memory/automemory-state.json"
+# Written once a workspace has continued the legacy chain, so no other does.
+# Best effort: save-memory only warns if it can't write it.
+# shellcheck disable=SC2034 # used by sourcing scripts
+AM_LEGACY_CONTINUED_FILE="$AM_LEGACY_STATE_FILE.continued"
 
 # Print the state file to read the chain head from: the given one, or the
 # legacy one when only that exists, so an existing chain keeps growing after
 # the workspace lookup moved its state. The next save writes the given one.
+# The legacy file is skipped when an agent works in its workspace, since it is
+# then that agent's live state, and once another workspace has continued it.
 # Usage: am_state_file_to_read "$WORKSPACE/memory/automemory-state.json"
 am_state_file_to_read() {
-  if [[ ! -f "$1" && -f "$AM_LEGACY_STATE_FILE" ]]; then
+  if [[ ! -f "$1" && -f "$AM_LEGACY_STATE_FILE" && ! -f "$AM_LEGACY_CONTINUED_FILE" ]] &&
+    ! am_is_agent_workspace "$AM_LEGACY_WORKSPACE"; then
     echo "Note: no chain state in $1 yet; continuing from $AM_LEGACY_STATE_FILE" >&2
     printf '%s\n' "$AM_LEGACY_STATE_FILE"
   else

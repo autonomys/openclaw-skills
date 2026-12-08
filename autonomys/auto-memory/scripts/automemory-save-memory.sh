@@ -195,6 +195,10 @@ jq -n \
   --argjson len "$NEW_LENGTH" \
   '{lastCid: $cid, lastUploadTimestamp: $ts, chainLength: $len}' > "$STATE_FILE"
 chmod 600 "$STATE_FILE"
+if [[ "$STATE_FILE_IN" != "$STATE_FILE" ]] &&
+  ! printf '%s\n' "$STATE_FILE" 2>/dev/null >"$AM_LEGACY_CONTINUED_FILE"; then
+  echo "Warning: could not write $AM_LEGACY_CONTINUED_FILE, so another workspace may also continue the chain in $AM_LEGACY_STATE_FILE" >&2
+fi
 
 # Pin latest CID to MEMORY.md for session continuity (if it exists)
 MEMORY_FILE="$WORKSPACE/MEMORY.md"
