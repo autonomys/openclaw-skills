@@ -120,11 +120,12 @@ fi
 # Behaviour newer than the published release. Move these out of the block once
 # ClawHub serves it, or the nightly install of the published skills would fail.
 if [[ "$SOURCE" == "checkout" ]]; then
-  printf '# Soul\n\nInstall smoke test.\n' >"$SMOKE_HOME/soul.md"
+  # Larger than the 128 KiB Linux allows in one argument.
+  awk 'BEGIN { print "# Soul\n"; for (i = 1; i <= 6000; i++) print "Install smoke test, line " i "." }' >"$SMOKE_HOME/soul.md"
   run_in "$MEMORY_DIR" env AUTO_DRIVE_API_KEY=install-smoke-invalid-key \
     "$SKILL_BASH" scripts/automemory-save-memory.sh "$SMOKE_HOME/soul.md"
   if grep -q "Creating upload for" "$ERR" && [[ $RC -ne 0 && $RC -ne 126 && $RC -ne 127 ]]; then
-    pass "save-memory accepts a Markdown file"
+    pass "save-memory accepts a Markdown file over 128 KiB"
   else
     fail "save-memory with a Markdown file did not reach the upload step (exit $RC)"
   fi

@@ -136,9 +136,10 @@ Creates a memory experience with the Autonomys Agents header/data structure:
 }
 ```
 
-- If the first argument is a **JSON file** holding a single JSON value, its contents become the `data` payload.
-- If the first argument is any other **text file** (such as `soul.md`, a JSON Lines file, or an empty file), it is wrapped as `{"type": "memory", "filename": "soul.md", "content": "..."}`. Binary files are rejected: upload them with `automemory-upload.sh`, then save a memory that records the CID.
+- If the first argument is a **JSON file** holding a single JSON value, its contents become the `data` payload. A `.json` file that isn't valid JSON is rejected.
+- If the first argument is any other **text file** (such as `soul.md` or a `.jsonl` file), it is wrapped as `{"type": "memory", "filename": "soul.md", "content": "..."}`. Binary files are rejected: upload them with `automemory-upload.sh`, then save a memory that records the CID.
 - If the first argument is a **plain string**, it is wrapped as `{"type": "memory", "content": "..."}`.
+- Files that may hold keys are refused: `.env` files, `.passphrase`, `openclaw.json`, and any file with an `AUTO_DRIVE_API_KEY=` line.
 - `--agent-name` — set the agent name in the header (default: `openclaw-agent` or `$AGENT_NAME`)
 - `--state-file` — override the state file location
 

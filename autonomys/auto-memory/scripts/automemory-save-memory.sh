@@ -8,6 +8,8 @@
 # If the first argument is a file holding a single JSON value, it is used as the data payload.
 # Any other text file (e.g. soul.md) is wrapped as {"type":"memory","filename":"...","content":"..."}.
 # If the first argument is a plain string, it is wrapped as {"type":"memory","content":"..."}.
+# A .json file that isn't valid JSON is refused, and so are files that may hold keys
+# (.env, .passphrase, openclaw.json, or any file that sets AUTO_DRIVE_API_KEY).
 
 set -euo pipefail
 
@@ -72,23 +74,38 @@ if [[ -z "${AUTO_DRIVE_API_KEY:-}" ]]; then
   exit 1
 fi
 
+TMPDIR_MEMORY=$(mktemp -d)
+trap 'rm -rf "$TMPDIR_MEMORY"' EXIT
+DATA_FILE="$TMPDIR_MEMORY/data.json"
+
 # Determine if input is a file or a string
 if [[ -f "$INPUT" ]]; then
-  # Exactly one JSON value: an empty file or JSON Lines would make --argjson below fail.
+  case "$(basename "$INPUT")" in
+    .env | .env.* | *.env | .passphrase | openclaw.json)
+      echo "Error: refusing to save $INPUT: it may hold a key or passphrase, and uploads are public and permanent." >&2
+      exit 1 ;;
+  esac
+  if grep -qE "$AM_ENV_KEY_LINE_RE" "$INPUT"; then
+    echo "Error: refusing to save $INPUT: it sets AUTO_DRIVE_API_KEY, and uploads are public and permanent." >&2
+    exit 1
+  fi
   if [[ $(jq -s length "$INPUT" 2>/dev/null) == 1 ]]; then
-    DATA_JSON=$(cat "$INPUT")
+    DATA_FILE="$INPUT"
+  elif [[ "$INPUT" == *.json ]]; then
+    echo "Error: $INPUT is not valid JSON. A .json file must hold exactly one JSON value." >&2
+    exit 1
   # A NUL byte marks a binary file. Checked with tr rather than `file`, which slim
   # container images such as node:22-slim and ubuntu:24.04 don't include.
   elif [[ $(LC_ALL=C tr -d '\000' <"$INPUT" | wc -c) -ne $(wc -c <"$INPUT") ]]; then
     echo "Error: $INPUT is a binary file. Upload it with automemory-upload.sh, then save a memory that records its CID." >&2
     exit 1
   else
-    DATA_JSON=$(jq -n --rawfile content "$INPUT" --arg filename "$(basename "$INPUT")" \
-      '{type: "memory", filename: $filename, content: $content}')
+    jq -n --rawfile content "$INPUT" --arg filename "$(basename "$INPUT")" \
+      '{type: "memory", filename: $filename, content: $content}' > "$DATA_FILE"
   fi
 else
   # Wrap the plain string as a simple memory object
-  DATA_JSON=$(jq -n --arg content "$INPUT" '{type: "memory", content: $content}')
+  jq -n --arg content "$INPUT" '{type: "memory", content: $content}' > "$DATA_FILE"
 fi
 
 # Read previous CID and chain length from state file
@@ -108,12 +125,13 @@ fi
 
 TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%S.000Z")
 
-# Build the experience JSON with header/data structure
+# Build the experience JSON with header/data structure. The data goes in with
+# --slurpfile rather than --argjson because Linux caps one argument at 128 KiB.
 EXPERIENCE=$(jq -n \
   --arg name "$AGENT_NAME" \
   --arg ts "$TIMESTAMP" \
   --arg prev "$PREVIOUS_CID" \
-  --argjson data "$DATA_JSON" \
+  --slurpfile data "$DATA_FILE" \
   '{
     header: {
       agentName: $name,
@@ -121,15 +139,13 @@ EXPERIENCE=$(jq -n \
       timestamp: $ts,
       previousCid: (if $prev == "null" then null else $prev end)
     },
-    data: $data
+    data: $data[0]
   }')
 
 # Write to temp file and upload via the upload script
-TMPDIR_MEMORY=$(mktemp -d)
 SAFE_AGENT_NAME=$(printf '%s' "$AGENT_NAME" | tr -cd 'A-Za-z0-9_-')
 SAFE_AGENT_NAME="${SAFE_AGENT_NAME:-agent}"
 TMPFILE="$TMPDIR_MEMORY/auto-memory-${SAFE_AGENT_NAME}-$(date -u +%Y%m%dT%H%M%S).json"
-trap 'rm -rf "$TMPDIR_MEMORY"' EXIT
 echo "$EXPERIENCE" > "$TMPFILE"
 CID=$(bash "$SCRIPT_DIR/automemory-upload.sh" "$TMPFILE" --json --compress)
 
