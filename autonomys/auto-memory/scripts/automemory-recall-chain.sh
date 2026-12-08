@@ -3,8 +3,9 @@
 # Usage: automemory-recall-chain.sh [cid] [--limit N] [--output-dir DIR] [--restore-state]
 # Output: Each experience as JSON to stdout (newest first), or to files in output dir
 # Needs no API key: the public download API serves memories.
-# --restore-state: write the recalled head to the local state file so the next
-#   automemory-save-memory.sh continues this chain instead of starting a new one
+# Env: OPENCLAW_WORKSPACE (optional, default: the workspace OpenClaw uses, see am_workspace_dir in _lib.sh)
+# --restore-state: write the recalled head to the workspace's state file so the
+#   next automemory-save-memory.sh continues this chain instead of starting a new one
 
 set -euo pipefail
 
@@ -69,10 +70,11 @@ while [[ $IDX -lt ${#ARGS[@]} ]]; do
 done
 
 # If no CID from args, try state file
-STATE_FILE="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}/memory/automemory-state.json"
+STATE_FILE="$(am_workspace_dir)/memory/automemory-state.json"
 if [[ -z "$CID" ]]; then
-  if [[ -f "$STATE_FILE" ]]; then
-    CID=$(jq -r '.lastCid // empty' "$STATE_FILE" 2>/dev/null || true)
+  STATE_FILE_IN="$(am_state_file_to_read "$STATE_FILE")"
+  if [[ -f "$STATE_FILE_IN" ]]; then
+    CID=$(jq -r '.lastCid // empty' "$STATE_FILE_IN" 2>/dev/null || true)
   fi
   if [[ -z "$CID" ]]; then
     echo "Error: No CID provided and no state file found." >&2
@@ -220,7 +222,7 @@ if [[ "$RESTORE_STATE" == true && $COUNT -gt 0 ]]; then
   else
     echo "State restored: lastCid=$HEAD_CID, chainLength=$COUNT" >&2
   fi
-elif [[ $COUNT -gt 0 && ! -f "$STATE_FILE" ]]; then
+elif [[ $COUNT -gt 0 && ! -f "$(am_state_file_to_read "$STATE_FILE" 2>/dev/null)" ]]; then
   echo "" >&2
   echo "Note: there is no local memory state, so the next automemory-save-memory.sh will start a new chain." >&2
   echo "If this is your own chain, run this again with --restore-state so new memories link to $HEAD_CID." >&2

@@ -24,7 +24,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/_clawhub-layout.sh"
 SMOKE_HOME="$(mktemp -d)"
 export HOME="$SMOKE_HOME"
 unset AUTO_DRIVE_API_KEY AUTO_RESPAWN_PASSPHRASE AUTO_RESPAWN_PASSPHRASE_FILE \
-  AUTO_RESPAWN_NETWORK AUTO_RESPAWN_CONTRACT_ADDRESS OPENCLAW_WORKSPACE
+  AUTO_RESPAWN_NETWORK AUTO_RESPAWN_CONTRACT_ADDRESS OPENCLAW_WORKSPACE OPENCLAW_WORKSPACE_DIR \
+  OPENCLAW_DIR OPENCLAW_HOME OPENCLAW_STATE_DIR OPENCLAW_CONFIG_PATH OPENCLAW_PROFILE
 WORKSPACE="$HOME/.openclaw/workspace"
 mkdir -p "$WORKSPACE"
 
@@ -139,6 +140,49 @@ if [[ "$SOURCE" == "checkout" ]]; then
     fail "verify-setup with the key only in ~/.openclaw/.env (exit $RC)"
   fi
   rm -f "$HOME/.openclaw/.env"
+
+  echo '- **Name:** Smoke Agent' > "$WORKSPACE/IDENTITY.md"
+  run_in "$MEMORY_DIR" env AUTO_DRIVE_API_KEY=install-smoke-invalid-key \
+    "$SKILL_BASH" scripts/automemory-save-memory.sh "install smoke test"
+  if grep -q "Creating upload for 'auto-memory-SmokeAgent-" "$ERR"; then
+    pass "save-memory names the upload after the agent in IDENTITY.md"
+  else
+    fail "save-memory did not take the agent name from IDENTITY.md (exit $RC)"
+  fi
+
+  # The skill installed in an agent workspace other than the default one, and a
+  # chain whose state an earlier version kept in ~/.openclaw/workspace.
+  LOOKUP_HOME="$SMOKE_HOME/lookup-home"
+  LOOKUP_WORKSPACE="$LOOKUP_HOME/agent-workspace"
+  LEGACY_STATE="$LOOKUP_HOME/.openclaw/workspace/memory/automemory-state.json"
+  lay_out_like_clawhub "$REPO_ROOT/autonomys/auto-memory" "$LOOKUP_WORKSPACE/skills/permanent-memory"
+  mkdir -p "$(dirname "$LEGACY_STATE")"
+  echo '- **Name:** Lookup Agent' > "$LOOKUP_WORKSPACE/IDENTITY.md"
+  echo '{"lastCid": "bafkr6iesmoketestaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "chainLength": 1}' >"$LEGACY_STATE"
+  run_in "$LOOKUP_WORKSPACE/skills/permanent-memory" env HOME="$LOOKUP_HOME" \
+    AUTO_DRIVE_API_KEY=install-smoke-invalid-key \
+    "$SKILL_BASH" scripts/automemory-save-memory.sh "install smoke test"
+  if grep -q "Creating upload for 'auto-memory-LookupAgent-" "$ERR"; then
+    pass "save-memory uses the workspace the skill is installed in"
+  else
+    fail "save-memory did not use the workspace the skill is installed in (exit $RC)"
+  fi
+  if grep -qF "continuing from $LEGACY_STATE" "$ERR"; then
+    pass "save-memory continues a chain from the state an earlier version kept"
+  else
+    fail "save-memory did not continue the chain from the earlier state (exit $RC)"
+  fi
+
+  # Once an agent works in ~/.openclaw/workspace, that state is its own.
+  touch "$LOOKUP_HOME/.openclaw/workspace/AGENTS.md"
+  run_in "$LOOKUP_WORKSPACE/skills/permanent-memory" env HOME="$LOOKUP_HOME" \
+    AUTO_DRIVE_API_KEY=install-smoke-invalid-key \
+    "$SKILL_BASH" scripts/automemory-save-memory.sh "install smoke test"
+  if grep -q "Creating upload for" "$ERR" && ! grep -q "continuing from" "$ERR"; then
+    pass "save-memory leaves the default workspace's chain to the agent working there"
+  else
+    fail "save-memory continued the chain of the agent in the default workspace (exit $RC)"
+  fi
 fi
 
 section "auto-respawn (respawn)"

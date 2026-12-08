@@ -72,7 +72,7 @@ Requires an `AUTO_DRIVE_API_KEY`. Run the guided setup script for the easiest pa
 bash scripts/setup-auto-memory.sh
 ```
 
-This opens [explorer.ai3.storage](https://explorer.ai3.storage/mainnet/drive/developers) in your browser, prompts for the key, saves it to `~/.openclaw/.env` and `~/.openclaw/openclaw.json`, and verifies the connection. The scripts read the key from `~/.openclaw/.env` whenever `AUTO_DRIVE_API_KEY` is not set, so they work straight away, before any gateway restart.
+This opens [explorer.ai3.storage](https://explorer.ai3.storage/mainnet/drive/developers) in your browser, prompts for the key, saves it to OpenClaw's config file (as `skills.entries.auto-memory.apiKey`) and its `.env`, and verifies the connection. Both are in `~/.openclaw` unless OpenClaw's environment puts them elsewhere (see [OpenClaw paths](#openclaw-paths)). The scripts read the key from that `.env` whenever `AUTO_DRIVE_API_KEY` is not set, so they work straight away, before any gateway restart.
 
 **Manual setup:**
 
@@ -88,6 +88,18 @@ Then set the key via:
 - **OpenClaw config:** `skills.entries.auto-memory.apiKey`
 
 The API key is required for uploading and saving memories. Downloading files and recalling the memory chain work without one, through the public download API.
+
+### Workspace
+
+`save-memory` and `recall-chain` use the agent workspace: they keep the chain state in its `memory/automemory-state.json`, pin the latest CID in its `MEMORY.md`, and read the agent's name from its `IDENTITY.md`. When the skill is installed in an agent's workspace, at `<workspace>/skills/<name>` where `npx clawhub install` puts it, they use that workspace. Otherwise they use `$OPENCLAW_WORKSPACE_DIR`, then OpenClaw's default: `workspace` in its state directory, `~/.openclaw/workspace` unless moved (see [OpenClaw paths](#openclaw-paths)).
+
+Set `OPENCLAW_WORKSPACE` to the workspace path when the skill is installed outside the agent's workspace, such as in a shared skills directory, and the agent doesn't use the default workspace.
+
+A chain whose state an earlier version kept in `~/.openclaw/workspace` carries on in the first workspace that saves a memory, unless an agent works in `~/.openclaw/workspace` itself, which keeps it. Any other workspace starts a new chain; to continue an existing one there, run `automemory-recall-chain.sh <cid> --restore-state` first.
+
+### OpenClaw paths
+
+The scripts find OpenClaw's state directory, config file and `.env` where OpenClaw does, so they honour the same variables: `OPENCLAW_HOME` in place of your home directory, `OPENCLAW_STATE_DIR` in place of `~/.openclaw`, `OPENCLAW_PROFILE=<name>` for `~/.openclaw-<name>`, and `OPENCLAW_CONFIG_PATH` for the config file. OpenClaw passes its environment to the commands it runs, so agents need do nothing. When you run a script yourself, set the same variables as the gateway, for example `OPENCLAW_PROFILE=<name>` for one started with `--profile <name>`.
 
 ## Core Operations
 
@@ -140,7 +152,7 @@ Creates a memory experience with the Autonomys Agents header/data structure:
 - If the first argument is any other **text file** (such as `soul.md` or a `.jsonl` file), it is wrapped as `{"type": "memory", "filename": "soul.md", "content": "..."}`. Binary files are rejected: upload them with `automemory-upload.sh`, then save a memory that records the CID.
 - If the first argument is a **plain string**, it is wrapped as `{"type": "memory", "content": "..."}`.
 - Files that may hold keys are refused: `.env` files, `.passphrase`, `openclaw.json`, and any file with an `AUTO_DRIVE_API_KEY=` line.
-- `--agent-name` — set the agent name in the header (default: `openclaw-agent` or `$AGENT_NAME`)
+- `--agent-name`: set the agent name recorded in the header and in the uploaded filename. Defaults to `$AGENT_NAME`, then the **Name** in the workspace's `IDENTITY.md` (see [Workspace](#workspace)), then `openclaw-agent`. OpenClaw agents can leave it out; on a runtime without `IDENTITY.md`, pass your own name.
 - `--state-file` — override the state file location
 
 Uploads to Auto Drive and updates the state file with the new head CID. Also pins the latest CID to `MEMORY.md` if that file exists in the workspace.
@@ -210,13 +222,13 @@ What you store in the chain is up to you — lightweight notes, full file snapsh
 → Run `bash scripts/automemory-upload.sh /path/to/data.json --json --compress`
 
 **User:** "My soul.md has changed — save it permanently"
-→ Run `bash scripts/automemory-save-memory.sh /path/to/soul.md --agent-name my-agent`
+→ Run `bash scripts/automemory-save-memory.sh /path/to/soul.md`
 
 **User:** "Save a memory that we decided to use React for the frontend"
 → Run `bash scripts/automemory-save-memory.sh "Decision: using React for frontend. Reason: team familiarity and component reuse."`
 
 **User:** "Save a structured memory"
-→ Create a JSON file, then run `bash scripts/automemory-save-memory.sh /tmp/milestone.json --agent-name my-agent`
+→ Create a JSON file, then run `bash scripts/automemory-save-memory.sh /tmp/milestone.json`
 
 **User:** "Resurrect my memory chain"
 → Run `bash scripts/automemory-recall-chain.sh`

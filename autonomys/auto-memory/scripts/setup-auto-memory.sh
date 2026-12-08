@@ -2,8 +2,9 @@
 # Setup Autonomys Auto-Memory — interactive API key configuration
 # Usage: bash scripts/setup-auto-memory.sh
 # Opens explorer.ai3.storage in your browser, prompts for the API key,
-# writes it to ~/.openclaw/openclaw.json (skills.entries.auto-memory.env)
-# and ~/.openclaw/.env, then verifies the connection.
+# writes it to OpenClaw's openclaw.json (skills.entries.auto-memory.apiKey)
+# and .env, found where OpenClaw looks for them (see _lib.sh), then verifies
+# the connection.
 
 set -euo pipefail
 
