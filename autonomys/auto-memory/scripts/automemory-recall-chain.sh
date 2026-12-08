@@ -2,7 +2,7 @@
 # Traverse the memory chain from a CID, downloading each experience
 # Usage: automemory-recall-chain.sh [cid] [--limit N] [--output-dir DIR] [--restore-state]
 # Output: Each experience as JSON to stdout (newest first), or to files in output dir
-# Env: AUTO_DRIVE_API_KEY (optional; the public download API serves memories without one)
+# Needs no API key: the public download API serves memories.
 # --restore-state: write the recalled head to the local state file so the next
 #   automemory-save-memory.sh continues this chain instead of starting a new one
 
@@ -87,12 +87,6 @@ if ! am_valid_cid "$CID"; then
   exit 1
 fi
 
-am_load_saved_key
-AUTH_ARGS=()
-if [[ -n "${AUTO_DRIVE_API_KEY:-}" ]]; then
-  AUTH_ARGS=(-H "Authorization: Bearer $AUTO_DRIVE_API_KEY" -H "X-Auth-Provider: apikey")
-fi
-
 if [[ -n "$OUTPUT_DIR" ]]; then
   # Validate output directory: reject traversal, verify within $HOME before
   # and after creation (to catch symlinks that resolve outside $HOME).
@@ -140,10 +134,8 @@ while [[ -n "$CID" && "$CID" != "null" && $COUNT -lt $LIMIT ]]; do
   VISITED="$VISITED|$CID|"
 
   # Download via the download API (handles decompression server-side).
-  EXPERIENCE=$(curl -sS --fail \
-    "$AD_DOWNLOAD_URL/downloads/$CID" \
-    ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"} 2>/dev/null \
-    || true)
+  # The download API is public. Don't send a saved key: a stale or revoked one turns its 200 into a 401.
+  EXPERIENCE=$(curl -sS --fail "$AD_DOWNLOAD_URL/downloads/$CID" 2>/dev/null || true)
 
   # Fall back to public gateway if the API fails.
   # Memories are uploaded with --compress (ZLIB), and the gateway returns raw bytes,
@@ -202,6 +194,11 @@ while [[ -n "$CID" && "$CID" != "null" && $COUNT -lt $LIMIT ]]; do
   fi
   COUNT=$((COUNT + 1))
 done
+
+if [[ "$RESTORE_STATE" == true && $COUNT -eq 0 ]]; then
+  echo "Error: --restore-state found nothing to restore. The state file is unchanged." >&2
+  exit 1
+fi
 
 # Restore state file so subsequent save-memory calls continue the chain
 if [[ "$RESTORE_STATE" == true && $COUNT -gt 0 ]]; then

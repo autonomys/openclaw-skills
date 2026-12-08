@@ -162,7 +162,7 @@ Walks the linked list from newest to oldest, outputting each experience as JSON.
 
 - `--limit N` — maximum entries to retrieve (default: 50)
 - `--output-dir DIR` — save each entry as a numbered JSON file instead of printing to stdout
-- `--restore-state`: write the recalled CID to the state file as the chain head, so the next `automemory-save-memory.sh` continues this chain. **Always pass it when recovering your own chain on a machine that lost its state**: without it, the next save starts a new chain with no link to the recovered history.
+- `--restore-state`: write the recalled CID to the state file as the chain head, so the next `automemory-save-memory.sh` continues this chain. **Always pass it when recovering your own chain on a machine that lost its state**: without it, the next save starts a new chain with no link to the recovered history. If the head can't be downloaded, it exits 1 and leaves the state file alone. Don't save or anchor new memories until recall succeeds: anchoring a new chain would replace the old head on-chain.
 
 Supports both `header.previousCid` (Autonomys Agents format) and root-level `previousCid` for backward compatibility.
 
