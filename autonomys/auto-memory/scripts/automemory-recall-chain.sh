@@ -2,7 +2,9 @@
 # Traverse the memory chain from a CID, downloading each experience
 # Usage: automemory-recall-chain.sh [cid] [--limit N] [--output-dir DIR] [--restore-state]
 # Output: Each experience as JSON to stdout (newest first), or to files in output dir
-# Env: AUTO_DRIVE_API_KEY (required — memories are stored compressed by default and the authenticated API decompresses server-side)
+# Needs no API key: the public download API serves memories.
+# --restore-state: write the recalled head to the local state file so the next
+#   automemory-save-memory.sh continues this chain instead of starting a new one
 
 set -euo pipefail
 
@@ -67,8 +69,8 @@ while [[ $IDX -lt ${#ARGS[@]} ]]; do
 done
 
 # If no CID from args, try state file
+STATE_FILE="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}/memory/automemory-state.json"
 if [[ -z "$CID" ]]; then
-  STATE_FILE="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}/memory/automemory-state.json"
   if [[ -f "$STATE_FILE" ]]; then
     CID=$(jq -r '.lastCid // empty' "$STATE_FILE" 2>/dev/null || true)
   fi
@@ -82,12 +84,6 @@ fi
 # Validate CID format
 if ! am_valid_cid "$CID"; then
   echo "Error: Invalid CID format: $CID" >&2
-  exit 1
-fi
-
-if [[ -z "${AUTO_DRIVE_API_KEY:-}" ]]; then
-  echo "Error: AUTO_DRIVE_API_KEY not set." >&2
-  echo "Get a free key at https://ai3.storage (sign in with Google/GitHub → Developers → Create API Key)" >&2
   exit 1
 fi
 
@@ -137,12 +133,9 @@ while [[ -n "$CID" && "$CID" != "null" && $COUNT -lt $LIMIT ]]; do
   fi
   VISITED="$VISITED|$CID|"
 
-  # Download via authenticated API (handles decompression server-side).
-  EXPERIENCE=$(curl -sS --fail \
-    "$AD_DOWNLOAD_URL/downloads/$CID" \
-    -H "Authorization: Bearer $AUTO_DRIVE_API_KEY" \
-    -H "X-Auth-Provider: apikey" 2>/dev/null \
-    || true)
+  # Download via the download API (handles decompression server-side).
+  # The download API is public. Don't send a saved key: a stale or revoked one turns its 200 into a 401.
+  EXPERIENCE=$(curl -sS --fail "$AD_DOWNLOAD_URL/downloads/$CID" 2>/dev/null || true)
 
   # Fall back to public gateway if the API fails.
   # Memories are uploaded with --compress (ZLIB), and the gateway returns raw bytes,
@@ -202,10 +195,14 @@ while [[ -n "$CID" && "$CID" != "null" && $COUNT -lt $LIMIT ]]; do
   COUNT=$((COUNT + 1))
 done
 
+if [[ "$RESTORE_STATE" == true && $COUNT -eq 0 ]]; then
+  echo "Error: --restore-state found nothing to restore. The state file is unchanged." >&2
+  exit 1
+fi
+
 # Restore state file so subsequent save-memory calls continue the chain
 if [[ "$RESTORE_STATE" == true && $COUNT -gt 0 ]]; then
-  RS_STATE_FILE="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}/memory/automemory-state.json"
-  mkdir -p "$(dirname "$RS_STATE_FILE")"
+  mkdir -p "$(dirname "$STATE_FILE")"
   # Detect whether traversal was truncated by --limit (chain may be longer than $COUNT)
   TRUNCATED=false
   if [[ $COUNT -ge $LIMIT && -n "$CID" && "$CID" != "null" ]]; then
@@ -216,13 +213,17 @@ if [[ "$RESTORE_STATE" == true && $COUNT -gt 0 ]]; then
     --arg ts "$(date -u +"%Y-%m-%dT%H:%M:%S.000Z")" \
     --argjson len "$COUNT" \
     --argjson truncated "$TRUNCATED" \
-    '{lastCid: $cid, lastUploadTimestamp: $ts, chainLength: $len, chainTruncated: $truncated}' > "$RS_STATE_FILE"
-  chmod 600 "$RS_STATE_FILE"
+    '{lastCid: $cid, lastUploadTimestamp: $ts, chainLength: $len, chainTruncated: $truncated}' > "$STATE_FILE"
+  chmod 600 "$STATE_FILE"
   if [[ "$TRUNCATED" == true ]]; then
     echo "State restored: lastCid=$HEAD_CID, chainLength>=$COUNT (truncated by --limit $LIMIT)" >&2
   else
     echo "State restored: lastCid=$HEAD_CID, chainLength=$COUNT" >&2
   fi
+elif [[ $COUNT -gt 0 && ! -f "$STATE_FILE" ]]; then
+  echo "" >&2
+  echo "Note: there is no local memory state, so the next automemory-save-memory.sh will start a new chain." >&2
+  echo "If this is your own chain, run this again with --restore-state so new memories link to $HEAD_CID." >&2
 fi
 
 echo "" >&2

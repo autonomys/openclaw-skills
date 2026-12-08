@@ -80,9 +80,10 @@ GitHub Actions runs on PRs and pushes to `main` (`.github/workflows/ci.yml`):
 2. Imports the CI wallet from its recovery phrase and checks the wallet's Auto-EVM balance on Chronos.
 3. Saves two memories with auto-memory, then recalls the chain from local state.
 4. Anchors the head CID on the Chronos MemoryChain contract.
-5. Wipes the HOME, reinstalls, re-imports the wallet, reads the head CID back with `gethead`, and walks the chain from it. That proves an agent can recover its memories from its wallet alone.
+5. Wipes the HOME, reinstalls, re-imports the wallet, reads the head CID back with `gethead`, and walks the chain from it with no Auto Drive API key, restoring local state. That proves an agent can recover its memories from its wallet alone.
+6. Saves the API key the way `setup-auto-memory.sh` does, saves a `soul.md` memory without the key in the environment, and checks that it links to the recovered head. That proves a resurrected agent continues its old chain rather than starting a new one.
 
-The only chain write is the Chronos anchor; the job never sends anything to mainnet. Each run stores two memories of under 1KB each in Auto Drive and spends about 0.00003 tAI3 of gas at current Chronos prices. When a scheduled run fails, the job opens an issue titled "Nightly resurrection test is failing", or comments on it if it is already open.
+The only chain write is the Chronos anchor; the job never sends anything to mainnet. Each run stores three memories of under 1KB each in Auto Drive and spends about 0.00003 tAI3 of gas at current Chronos prices. When a scheduled run fails, the job opens an issue titled "Nightly resurrection test is failing", or comments on it if it is already open.
 
 #### Secrets
 
@@ -101,22 +102,21 @@ npx tsx auto-respawn.ts wallet create --name ci
 
 #### Topping up the CI wallet
 
-The job warns when the wallet's EVM balance drops below 0.05 tAI3 and fails below 0.0001 tAI3, before it saves any memories. The warning and failure messages name the wallet's addresses. To top it up:
+The job warns when the wallet's EVM balance drops below 0.05 tAI3 and fails below 0.0001 tAI3, before it saves any memories. The warning and failure messages name the wallet's EVM address, which is what pays for anchors. To top it up:
 
-1. If the wallet is not on your machine, import it from `autonomys/auto-respawn`. Without `--mnemonic-stdin` it prompts for the recovery phrase, so the phrase stays out of your shell history:
+1. Request tAI3 at [autonomysfaucet.xyz](https://autonomysfaucet.xyz/). The faucet pays out on Auto-EVM (chain ID 8700) to the browser wallet you connect, such as MetaMask. It needs a GitHub or Discord login and allows one request every 24 hours.
+2. Send the tAI3 from that browser wallet to the CI wallet's EVM address on Auto-EVM. No bridging is needed.
+3. Check the result from `autonomys/auto-respawn` with `npx tsx auto-respawn.ts evm-balance <EVM address> --network chronos`, then re-run the workflow from the Actions tab.
 
-   ```bash
-   npx tsx auto-respawn.ts wallet import --name ci
-   ```
+If the CI wallet holds tAI3 on its consensus address instead, import the wallet from `autonomys/auto-respawn` and bridge it. Without `--mnemonic-stdin`, `wallet import` prompts for the recovery phrase, so the phrase stays out of your shell history. Bridging takes about 10 minutes; the minimum is 1 tAI3, and the consensus side needs a little left over for the bridge fee:
 
-2. Request tAI3 for the wallet's consensus address (`su...`, shown by `wallet info --name ci`) at [autonomysfaucet.xyz](https://autonomysfaucet.xyz/). It needs a GitHub or Discord login and allows one request every 24 hours.
-3. Bridge the tokens to the wallet's EVM address, which is what pays for anchors. Bridging takes about 10 minutes; the minimum is 1 tAI3, and the consensus side needs a little left over for the bridge fee:
+```bash
+npx tsx auto-respawn.ts wallet import --name ci
+```
 
-   ```bash
-   npx tsx auto-respawn.ts fund-evm --from ci --amount 1 --network chronos
-   ```
-
-4. Check the result with `npx tsx auto-respawn.ts balances ci --network chronos`, then re-run the workflow from the Actions tab.
+```bash
+npx tsx auto-respawn.ts fund-evm --from ci --amount 1 --network chronos
+```
 
 ## Publishing
 

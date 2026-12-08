@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { resolveNetwork, tokenSymbol, isMainnet } from '../lib/network.js'
+import { resolveNetwork, tokenSymbol, isMainnet, evmFundingHint } from '../lib/network.js'
 
 describe('resolveNetwork', () => {
   const originalEnv = process.env.AUTO_RESPAWN_NETWORK
@@ -63,5 +63,21 @@ describe('isMainnet', () => {
 
   it('returns false for chronos', () => {
     expect(isMainnet('chronos')).toBe(false)
+  })
+})
+
+describe('evmFundingHint', () => {
+  const address = '0x0000000000000000000000000000000000000001'
+
+  it('names a wallet whose name is safe to run as written', () => {
+    expect(evmFundingHint('chronos', address, 'my-agent.v2')).toContain('fund-evm --from my-agent.v2 --amount 1')
+  })
+
+  it('uses the placeholder for a name that would need shell quoting', () => {
+    for (const name of ['my agent', '$(touch x)', "it's"]) {
+      const hint = evmFundingHint('mainnet', address, name)
+      expect(hint).toContain('fund-evm --from <wallet> --amount 1')
+      expect(hint).not.toContain(name)
+    }
   })
 })

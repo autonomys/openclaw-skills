@@ -2,7 +2,7 @@
 # Download a file from Auto Drive by CID
 # Usage: automemory-download.sh <cid> [output_path]
 # Tries the public download API first (handles server-side decompression); falls back to
-# the public gateway if the API fails. Auth headers are sent when AUTO_DRIVE_API_KEY is set.
+# the public gateway if the API fails. Needs no API key.
 # If output_path is omitted, outputs to stdout.
 
 set -euo pipefail
@@ -49,20 +49,14 @@ download_to_file() {
   echo "$RESPONSE" | tail -1
 }
 
-# Send auth headers when API key is available (gives user-level access);
-# the download API is public either way and handles server-side decompression.
-AUTH_ARGS=()
-if [[ -n "${AUTO_DRIVE_API_KEY:-}" ]]; then
-  AUTH_ARGS=(-H "Authorization: Bearer $AUTO_DRIVE_API_KEY" -H "X-Auth-Provider: apikey")
-fi
-
+# The download API is public. Don't send a saved key: a stale or revoked one turns its 200 into a 401.
 if [[ -z "$OUTPUT" ]]; then
   # Output to stdout — try download API first, fall back to gateway
-  curl -sS --fail "$AD_DOWNLOAD_URL/downloads/$CID" ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"} 2>/dev/null \
+  curl -sS --fail "$AD_DOWNLOAD_URL/downloads/$CID" 2>/dev/null \
     || curl -sS --fail "$GATEWAY/file/$CID"
 else
   # Output to file — check HTTP codes for proper error reporting
-  HTTP_CODE=$(download_to_file "$AD_DOWNLOAD_URL/downloads/$CID" "$OUTPUT" ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"})
+  HTTP_CODE=$(download_to_file "$AD_DOWNLOAD_URL/downloads/$CID" "$OUTPUT")
   if [[ "$HTTP_CODE" -ge 200 && "$HTTP_CODE" -lt 300 ]]; then
     echo "Saved to: $OUTPUT" >&2
   else
