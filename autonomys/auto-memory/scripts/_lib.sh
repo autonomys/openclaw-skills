@@ -188,14 +188,21 @@ automemory_verify_key() {
 }
 
 # Save an API key to $AM_CONFIG_FILE and $AM_ENV_FILE, creating their
-# directories if needed and keeping the .env directory private.
+# directories if needed. The .env directory is made private when it is
+# OpenClaw's own or new; $OPENCLAW_CONFIG_PATH can put .env in a shared
+# directory such as $HOME, which is left alone.
 # Temp files are cleaned up on exit via trap.
 # Usage: automemory_save_key "$API_KEY"
 automemory_save_key() {
   local key="$1"
+  local env_dir
+  env_dir="$(dirname "$AM_ENV_FILE")"
 
-  mkdir -p "$(dirname "$AM_CONFIG_FILE")" "$(dirname "$AM_ENV_FILE")"
-  chmod 700 "$(dirname "$AM_ENV_FILE")"
+  if [[ ! -d "$env_dir" || "$AM_ENV_FILE" == "$AM_STATE_DIR/.env" || -n "${OPENCLAW_DIR:-}" ]]; then
+    mkdir -p "$env_dir"
+    chmod 700 "$env_dir" 2>/dev/null || echo "Warning: could not make $env_dir private" >&2
+  fi
+  mkdir -p "$(dirname "$AM_CONFIG_FILE")"
 
   # Collect temp files for cleanup
   _AM_TMPS=()
