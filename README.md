@@ -72,6 +72,15 @@ GitHub Actions runs on PRs and pushes to `main` (`.github/workflows/ci.yml`):
 
 `.github/workflows/install-smoke.yml` checks that both skills install cleanly and end up usable. It lays each skill out the way ClawHub ships it, follows the setup steps in its `SKILL.md`, and exercises it: auto-memory's scripts, and auto-respawn's setup, wallet commands and read-only chain queries on Chronos and mainnet. It runs on PRs, pushes to `main`, and nightly on Ubuntu and macOS with Node 22 and 24. The nightly run also installs the published versions from ClawHub and opens a tracking issue if anything fails. It needs no secrets.
 
+### Security scans
+
+`.github/workflows/security-scan.yml` checks that both skills keep the best rating from the security scanners that Hermes Agent and ClawHub run. It needs no secrets.
+
+- **Hermes install scan**, on PRs, pushes to `main`, and nightly: runs the scanner Hermes uses before installing a skill (`tools/skills_guard.py`) on both skills, laid out the way ClawHub ships them and treated as a community skill. It fails if Hermes would block the install or reports any finding above LOW. The scan uses a Hermes release pinned in `HERMES_IMAGE`. The nightly run also tries the latest release; when that passes, move the pin forward.
+- **ClawHub audit**, nightly: ClawHub audits every published version with its own scanners and an AI review. `.github/scripts/clawhub-audit.sh` reads that audit for all four listings and fails unless it is rated clean with no warnings. A pull request can't be checked this way, because ClawHub only audits published versions.
+
+A failed nightly run opens a tracking issue.
+
 ### Nightly resurrection loop
 
 `.github/workflows/resurrection-loop.yml` runs `.github/scripts/resurrection-loop.sh` every night, and on demand from the Actions tab. It exercises the full resurrection loop against live services, in a throwaway HOME:
@@ -142,6 +151,7 @@ Skills are published to [ClawHub](https://docs.openclaw.ai) via `.github/workflo
    - Resolves the skill directory (`autonomys/auto-memory` or `autonomys/auto-respawn`)
    - Validates that `SKILL.md` exists in the directory
    - Publishes to both ClawHub accounts (primary `0xautonomys` and legacy `jim-counter`)
+   - Waits for ClawHub's security audit of the new version on both listings (usually 10 to 20 minutes) and fails if either is not rated clean with no warnings. The version stays published either way; the failure points at what the audit found.
 
 ### Supported skills
 
