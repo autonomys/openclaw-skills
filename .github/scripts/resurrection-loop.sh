@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Exercise the full resurrection loop against live services: save two memories
 # to Auto Drive, anchor the head CID on the Chronos MemoryChain contract, then
-# wipe the machine and recover both memories from the wallet alone.
+# wipe the machine, recover both memories from the wallet alone with no Auto
+# Drive key, and check that the next memory saved continues the recovered chain.
 #
 # Env (skips cleanly when either is missing, e.g. on forks):
 #   AUTO_DRIVE_API_KEY_CI        API key of a dedicated CI Auto Drive account
@@ -120,6 +121,7 @@ memory() {
   shift
   AUTO_DRIVE_API_KEY="$API_KEY" bash "scripts/$script" "$@"
 }
+save_key_like_setup() { AUTO_DRIVE_API_KEY="$API_KEY" bash scripts/update-api-key.sh </dev/null; }
 import_wallet() {
   printf '%s\n' "$MNEMONIC" | respawn wallet import --name "$WALLET" --mnemonic-stdin
 }
@@ -170,11 +172,23 @@ chain_ok() {
     and .[1].data.content == $first and .[1].header.previousCid == null
   ' "$OUT" >/dev/null 2>&1
 }
+continued_ok() {
+  jq -e --arg head "$HEAD_CID" --arg soul "$SOUL" '
+    .header.previousCid == $head and .data.filename == "soul.md" and .data.content == $soul
+  ' "$OUT" >/dev/null 2>&1
+}
+key_saved_ok() { grep -q '^AUTO_DRIVE_API_KEY=' "$HOME/.openclaw/.env"; }
 below() { jq -n -e --arg a "$1" --arg b "$2" '($a | tonumber) < ($b | tonumber)' >/dev/null; }
 
 RUN_TAG="${GITHUB_RUN_ID:-local}.${GITHUB_RUN_ATTEMPT:-1}-$(date -u +%Y%m%dT%H%M%SZ)-$RANDOM"
 FIRST="resurrection-loop $RUN_TAG memory 1"
 SECOND="resurrection-loop $RUN_TAG memory 2"
+SOUL="# Soul
+
+resurrection-loop $RUN_TAG memory 3, saved after recovery
+"
+SOUL_FILE="$LOG_DIR/soul.md"
+printf '%s' "$SOUL" >"$SOUL_FILE"
 
 section "Install both skills into a throwaway HOME"
 echo "node $(node --version), npm $(npm --version), $(uname -s), run $RUN_TAG"
@@ -191,7 +205,7 @@ attempt balance_ok "$RESPAWN_DIR" respawn evm-balance "$WALLET" --network "$NETW
   die "evm-balance on $NETWORK (exit $RC)"
 BALANCE="$(jq -r '.balance' "$OUT")"
 echo "EVM balance on $NETWORK: $BALANCE tAI3"
-TOP_UP="Top up: request tAI3 for $CONSENSUS_ADDRESS at https://autonomysfaucet.xyz/ (GitHub or Discord login, once per 24h), then bridge it to $EVM_ADDRESS with fund-evm --from $WALLET --amount 1 --network $NETWORK (about 10 minutes). See README.md, Nightly resurrection loop."
+TOP_UP="Top up: request tAI3 at https://autonomysfaucet.xyz/ (it pays the browser wallet you connect, on Auto-EVM; GitHub or Discord login, once per 24h), then send it to $EVM_ADDRESS on Auto-EVM. See README.md, Nightly resurrection loop."
 if below "$BALANCE" "$MIN_BALANCE"; then
   die "CI wallet holds $BALANCE tAI3 on its EVM address, below the $MIN_BALANCE needed to anchor. $TOP_UP"
 elif below "$BALANCE" "$WARN_BALANCE"; then
@@ -240,9 +254,25 @@ attempt head_ok "$RESPAWN_DIR" respawn gethead "$WALLET" --network "$NETWORK" ||
 RECOVERED_CID="$(jq -r '.cid' "$OUT")"
 pass "gethead returns the anchored CID"
 
-attempt chain_ok "$MEMORY_DIR" memory automemory-recall-chain.sh "$RECOVERED_CID" ||
-  die "recall-chain from the anchored CID should return memory 2 then memory 1, and nothing else"
-pass "recall-chain from the anchored CID returns both memories, newest first"
+attempt chain_ok "$MEMORY_DIR" bash scripts/automemory-recall-chain.sh "$RECOVERED_CID" --restore-state ||
+  die "recall-chain from the anchored CID, with no API key, should return memory 2 then memory 1, and nothing else"
+pass "recall-chain from the anchored CID returns both memories with no API key, and restores local state"
+
+section "Continue the recovered chain"
+# Save the key the way setup-auto-memory.sh does; the save below must find it
+# in ~/.openclaw/.env on its own, as on a machine where the gateway has not restarted.
+attempt key_saved_ok "$MEMORY_DIR" save_key_like_setup ||
+  die "update-api-key.sh should save the key to ~/.openclaw/.env (exit $RC)"
+attempt saved_ok "$MEMORY_DIR" bash scripts/automemory-save-memory.sh "$SOUL_FILE" --agent-name "$AGENT_NAME_CI" ||
+  die "save-memory after recovery, with the key only in ~/.openclaw/.env (exit $RC)"
+jq -e --arg head "$HEAD_CID" '.chainLength == 3 and .previousCid == $head' "$OUT" >/dev/null ||
+  die "the first memory saved after recovery should link to the recovered head $HEAD_CID"
+SOUL_CID="$(jq -r '.cid' "$OUT")"
+pass "saved soul.md after recovery as $SOUL_CID, linked to the recovered head, with the key read from ~/.openclaw/.env"
+
+attempt continued_ok "$MEMORY_DIR" bash scripts/automemory-recall-chain.sh --limit 1 ||
+  die "recall-chain from local state should return soul.md as the newest memory, linked to $HEAD_CID"
+pass "recall-chain returns soul.md as the newest memory of the continued chain"
 
 section "Result"
 echo "Resurrection loop passed: head $HEAD_CID anchored on $NETWORK in $TX_HASH"

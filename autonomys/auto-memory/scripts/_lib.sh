@@ -7,6 +7,7 @@
 AD_BASE_URL="https://mainnet.auto-drive.autonomys.xyz/api"
 # shellcheck disable=SC2034 # used by sourcing scripts
 AD_DOWNLOAD_URL="https://public.auto-drive.autonomys.xyz/api"
+AM_ENV_KEY_LINE_RE='^[[:space:]]*(export[[:space:]]+)?AUTO_DRIVE_API_KEY='
 
 GREEN='\033[0;32m'
 RED='\033[0;31m'
@@ -163,6 +164,36 @@ am_state_file_to_read() {
 
 # -- Functions ----------------------------------------------------------------
 
+# The gateway injects AUTO_DRIVE_API_KEY only into agent runs it starts, so a
+# plain terminal, or an agent run before the gateway restarts after setup, would
+# otherwise not see the key setup saved. Reads only the last AUTO_DRIVE_API_KEY
+# line, the one that wins when the file is sourced, and never sources the file.
+# Accepts the single-quoted form automemory_save_key writes, plus bare,
+# double-quoted and "export"-prefixed values written by hand. As when sourcing,
+# the value ends at its closing quote or, unquoted, at the first whitespace, so
+# a trailing "# comment" or a CRLF line ending is not read as part of the key.
+am_load_saved_key() {
+  if [[ -n "${AUTO_DRIVE_API_KEY:-}" || ! -r "$AM_ENV_FILE" ]]; then return 0; fi
+  local line value escaped_quote="'\\''" quote="'"
+  local single_quoted_re="^'([^']*('\\\\''[^']*)*)'" double_quoted_re='^"([^"]*)"' \
+    bare_re='^([^[:space:]]*)'
+  line=$(grep -E "$AM_ENV_KEY_LINE_RE" "$AM_ENV_FILE" 2>/dev/null | tail -n 1 || true)
+  [[ -n "$line" ]] || return 0
+  value="${line#*AUTO_DRIVE_API_KEY=}"
+  if [[ "$value" =~ $single_quoted_re ]]; then
+    value="${BASH_REMATCH[1]//"$escaped_quote"/$quote}"
+  elif [[ "$value" =~ $double_quoted_re ]]; then
+    value="${BASH_REMATCH[1]}"
+  elif [[ "$value" =~ $bare_re ]]; then
+    value="${BASH_REMATCH[1]}"
+  fi
+  value="${value//[[:space:]]/}"
+  [[ -n "$value" ]] || return 0
+  export AUTO_DRIVE_API_KEY="$value"
+  # shellcheck disable=SC2034 # used by sourcing scripts
+  AM_KEY_SOURCE="$AM_ENV_FILE"
+}
+
 # Verify an API key against the Auto Drive accounts endpoint.
 # On success, sets AM_VERIFY_BODY with the JSON response.
 # On failure, prints an error to stderr and returns 1.
@@ -233,18 +264,21 @@ automemory_save_key() {
   echo -e "${GREEN}✓ Saved to $AM_CONFIG_FILE${NC}"
 
   # --- .env ------------------------------------------------------------------
-  # Remove any existing AUTO_DRIVE_API_KEY lines first to prevent duplicates,
-  # then append exactly one entry.
+  # Remove every line am_load_saved_key could read, including hand-written
+  # "export" or indented ones, then append exactly one entry.
   if [[ -f "$AM_ENV_FILE" ]]; then
     local sedtmp
     sedtmp=$(mktemp)
     _AM_TMPS+=("$sedtmp")
-    sed '/^AUTO_DRIVE_API_KEY=/d' "$AM_ENV_FILE" > "$sedtmp" && mv "$sedtmp" "$AM_ENV_FILE"
+    sed -E "/$AM_ENV_KEY_LINE_RE/d" "$AM_ENV_FILE" > "$sedtmp" && mv "$sedtmp" "$AM_ENV_FILE"
   fi
   # Single-quote the value so characters like #, $, and backticks are
   # preserved literally when the .env file is later sourced by bash.
-  local safe_key="${key//\'/\'\\\'\'}"
-  echo "AUTO_DRIVE_API_KEY='${safe_key}'" >> "$AM_ENV_FILE"
+  # The quotes go through variables because bash 3.2 keeps the backslashes of
+  # an escaped replacement string, which wrote a line that could not be sourced.
+  local quote="'" escaped_quote="'\\''"
+  local safe_key="${key//"$quote"/$escaped_quote}"
+  printf "AUTO_DRIVE_API_KEY='%s'\n" "$safe_key" >> "$AM_ENV_FILE"
   chmod 600 "$AM_ENV_FILE"
   echo -e "${GREEN}✓ Saved to $AM_ENV_FILE${NC}"
 }

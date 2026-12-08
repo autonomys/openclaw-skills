@@ -1,19 +1,40 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { resolvePassphrase, resolveMnemonic } from '../lib/wallet.js'
 
-describe('resolvePassphrase', () => {
-  const originalEnv = process.env.AUTO_RESPAWN_PASSPHRASE
+function restoreEnv(name: string, value: string | undefined): void {
+  if (value !== undefined) {
+    process.env[name] = value
+  } else {
+    delete process.env[name]
+  }
+}
 
+describe('resolvePassphrase', () => {
+  const originalPassphrase = process.env.AUTO_RESPAWN_PASSPHRASE
+  const originalPassphraseFile = process.env.AUTO_RESPAWN_PASSPHRASE_FILE
+  let tempDir: string
+
+  beforeAll(async () => {
+    tempDir = await mkdtemp(join(tmpdir(), 'auto-respawn-test-'))
+  })
+
+  afterAll(async () => {
+    await rm(tempDir, { recursive: true, force: true })
+  })
+
+  // Without the file override, resolvePassphrase reads the developer's real
+  // ~/.openclaw/auto-respawn/.passphrase, and a failing assertion prints it.
   beforeEach(() => {
     delete process.env.AUTO_RESPAWN_PASSPHRASE
+    process.env.AUTO_RESPAWN_PASSPHRASE_FILE = join(tempDir, 'missing-passphrase')
   })
 
   afterEach(() => {
-    if (originalEnv !== undefined) {
-      process.env.AUTO_RESPAWN_PASSPHRASE = originalEnv
-    } else {
-      delete process.env.AUTO_RESPAWN_PASSPHRASE
-    }
+    restoreEnv('AUTO_RESPAWN_PASSPHRASE', originalPassphrase)
+    restoreEnv('AUTO_RESPAWN_PASSPHRASE_FILE', originalPassphraseFile)
   })
 
   it('returns explicit argument when provided', async () => {

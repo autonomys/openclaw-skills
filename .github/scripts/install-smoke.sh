@@ -118,8 +118,29 @@ else
   fail "save-memory did not reach the upload step (exit $RC)"
 fi
 
-# Only from the checkout: the published skill (1.1.1) predates these lookups.
+# Behaviour newer than the published release. Move these out of the block once
+# ClawHub serves it, or the nightly install of the published skills would fail.
 if [[ "$SOURCE" == "checkout" ]]; then
+  # Larger than the 128 KiB Linux allows in one argument.
+  awk 'BEGIN { print "# Soul\n"; for (i = 1; i <= 6000; i++) print "Install smoke test, line " i "." }' >"$SMOKE_HOME/soul.md"
+  run_in "$MEMORY_DIR" env AUTO_DRIVE_API_KEY=install-smoke-invalid-key \
+    "$SKILL_BASH" scripts/automemory-save-memory.sh "$SMOKE_HOME/soul.md"
+  if grep -q "Creating upload for" "$ERR" && [[ $RC -ne 0 && $RC -ne 126 && $RC -ne 127 ]]; then
+    pass "save-memory accepts a Markdown file over 128 KiB"
+  else
+    fail "save-memory with a Markdown file did not reach the upload step (exit $RC)"
+  fi
+
+  mkdir -p "$HOME/.openclaw"
+  echo "AUTO_DRIVE_API_KEY='install-smoke-invalid-key'" >"$HOME/.openclaw/.env"
+  run_in "$MEMORY_DIR" "$SKILL_BASH" scripts/verify-setup.sh
+  if [[ $RC -eq 1 ]] && grep -q "read from $HOME/.openclaw/.env" "$OUT" && grep -q "API key verification failed" "$ERR"; then
+    pass "verify-setup uses the key setup saved in ~/.openclaw/.env"
+  else
+    fail "verify-setup with the key only in ~/.openclaw/.env (exit $RC)"
+  fi
+  rm -f "$HOME/.openclaw/.env"
+
   echo '- **Name:** Smoke Agent' > "$WORKSPACE/IDENTITY.md"
   run_in "$MEMORY_DIR" env AUTO_DRIVE_API_KEY=install-smoke-invalid-key \
     "$SKILL_BASH" scripts/automemory-save-memory.sh "install smoke test"
@@ -150,6 +171,17 @@ if [[ "$SOURCE" == "checkout" ]]; then
     pass "save-memory continues a chain from the state an earlier version kept"
   else
     fail "save-memory did not continue the chain from the earlier state (exit $RC)"
+  fi
+
+  # Once an agent works in ~/.openclaw/workspace, that state is its own.
+  touch "$LOOKUP_HOME/.openclaw/workspace/AGENTS.md"
+  run_in "$LOOKUP_WORKSPACE/skills/permanent-memory" env HOME="$LOOKUP_HOME" \
+    AUTO_DRIVE_API_KEY=install-smoke-invalid-key \
+    "$SKILL_BASH" scripts/automemory-save-memory.sh "install smoke test"
+  if grep -q "Creating upload for" "$ERR" && ! grep -q "continuing from" "$ERR"; then
+    pass "save-memory leaves the default workspace's chain to the agent working there"
+  else
+    fail "save-memory continued the chain of the agent in the default workspace (exit $RC)"
   fi
 fi
 
