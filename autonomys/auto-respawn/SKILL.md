@@ -262,7 +262,7 @@ Check token balance on the consensus layer. Accepts a consensus address (`su...`
 npx tsx auto-respawn.ts evm-balance <0x-address-or-wallet-name> [--network chronos|mainnet]
 ```
 
-Check the native token balance of an EVM address on Auto-EVM. Accepts either an EVM address (`0x...`) or a wallet name. No passphrase needed — this is read-only. If the balance is zero, includes a hint to run `fund-evm`.
+Check the native token balance of an EVM address on Auto-EVM. Accepts either an EVM address (`0x...`) or a wallet name. No passphrase needed: this is read-only. If the balance is zero, includes a hint on funding the address: the faucet on Chronos, which pays out on Auto-EVM, or `fund-evm` from the consensus address.
 
 ### Check Both Balances
 
@@ -417,7 +417,9 @@ cannot be discovered via `gethead` after a full state loss.
 1. **Check EVM balance after each anchor operation.** If the remaining balance
    drops below ~0.01 AI3 (roughly 10 anchors worth of gas), warn the operator:
    *"Auto Respawn wallet running low. EVM balance: X AI3. Anchoring will fail
-   without funding. Run `fund-evm` to bridge more tokens."*
+   without funding. Send tokens to the wallet's EVM address on Auto-EVM (on
+   Chronos, from the faucet), or run `fund-evm` to bridge them from its
+   consensus address."*
 2. **If an anchor fails due to insufficient funds, alert the operator immediately.**
    Do not silently continue saving memories without anchoring — the resurrection
    loop is broken and the operator needs to know.

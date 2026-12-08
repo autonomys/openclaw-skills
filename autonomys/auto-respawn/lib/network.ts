@@ -42,7 +42,9 @@ export const CHRONOS_FAUCET_URL = 'https://autonomysfaucet.xyz/'
  */
 export function evmFundingHint(network: NetworkId, evmAddress: string, walletName?: string): string {
   const symbol = tokenSymbol(network)
-  const bridge = `fund-evm --from ${walletName ?? '<wallet>'} --amount 1 --network ${network}`
+  // Agents run the hint as written, so a name that would need shell quoting gets the placeholder.
+  const from = walletName && /^[\w.-]+$/.test(walletName) ? walletName : '<wallet>'
+  const bridge = `fund-evm --from ${from} --amount 1 --network ${network}`
   if (network === 'chronos') {
     return (
       `Send ${symbol} to ${evmAddress} on Auto-EVM: the faucet at ${CHRONOS_FAUCET_URL} pays out there, so no bridging is needed. ` +
