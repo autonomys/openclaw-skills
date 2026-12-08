@@ -127,7 +127,7 @@ DATA_FILE="$TMPDIR_MEMORY/data.json"
 # Determine if input is a file or a string
 if [[ -f "$INPUT" ]]; then
   case "$(basename "$INPUT")" in
-    .env | .env.* | *.env | .passphrase | openclaw.json)
+    .passphrase | openclaw.json | .env.* | *.env)
       echo "Error: refusing to save $INPUT: it may hold a key or passphrase, and uploads are public and permanent." >&2
       exit 1 ;;
   esac
