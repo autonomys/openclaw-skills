@@ -6,7 +6,7 @@
 
 export const COMMANDS_WITH_SUBCOMMANDS = new Set(['wallet'])
 
-/** Exit status of a token-moving command run without --confirm. Nothing was signed or sent. */
+/** Exit status of a gated command (a token transfer or remark) run without --confirm. Nothing was signed or sent. */
 export const UNCONFIRMED_EXIT_CODE = 2
 
 /**
