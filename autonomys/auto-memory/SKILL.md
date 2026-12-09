@@ -1,8 +1,8 @@
 ---
 name: auto-memory
-version: 1.2.0
+version: 1.2.1
 license: Apache-2.0
-description: Permanent, public agent memory on the Autonomys Network. Saves the decisions, identity, and context the user chooses to keep as a linked memory chain on Auto Drive, and rebuilds the full history from a single CID after total state loss. Uploads are public and cannot be deleted, so the skill asks before saving anything the user has not explicitly asked to store permanently.
+description: Permanent, public agent memory on the Autonomys Network. Saves the decisions, identity, and context the user chooses to keep as a linked memory chain on Auto Drive, and rebuilds the full history from a single CID after total state loss. Uploads are public and cannot be deleted, so its instructions limit uploads to what the user asks to store permanently and have the agent ask first when a request is unclear.
 compatibility: Requires curl, jq, and the file utility, plus outbound HTTPS to the Autonomys Auto Drive API (ai3.storage) and public gateway. Stored data is permanent and public — do not store secrets. Works with OpenClaw and Hermes agents on macOS and Linux.
 allowed-tools: Bash(curl:*) Bash(jq:*) Bash(file:*) Read Write
 metadata:
