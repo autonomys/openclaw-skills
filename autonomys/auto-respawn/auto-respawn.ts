@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { connectApi, disconnectApi, disconnectEvmProvider, resolveNetwork, isMainnet, tokenSymbol, type NetworkId } from './lib/network.js'
+import { connectApi, disconnectApi, disconnectEvmProvider, resolveNetwork, isMainnet, tokenSymbol } from './lib/network.js'
 import { createWallet, importWallet, resolveMnemonic, listWallets, loadWallet, getWalletInfo, loadEvmAddress, loadEvmPrivateKey } from './lib/wallet.js'
 import { queryBalance } from './lib/balance.js'
 import { queryEvmBalance } from './lib/evm-balance.js'
@@ -11,7 +11,8 @@ import { anchorCid, getHeadCid } from './lib/memory-chain.js'
 import { fundEvm, withdrawToConsensus } from './lib/xdm.js'
 import { transferEvmTokens } from './lib/evm-transfer.js'
 import { normalizeAddress, normalizeEvmAddress, isConsensusAddress, isEvmAddress } from './lib/address.js'
-import { parseArgs, isConfirmed, UNCONFIRMED_EXIT_CODE, validateAmount as validateAmountOrThrow } from './lib/cli.js'
+import { parseArgs, UNCONFIRMED_EXIT_CODE, validateAmount as validateAmountOrThrow } from './lib/cli.js'
+import { confirmTransaction, type ConfirmedTransaction, type PendingTransaction } from './lib/confirm.js'
 
 function output(data: unknown): void {
   console.log(JSON.stringify(data, null, 2))
@@ -42,23 +43,6 @@ function validateAmount(amount: string, minimum?: number): void {
   }
 }
 
-type PendingTransaction =
-  | {
-      command: 'transfer' | 'evm-transfer' | 'fund-evm' | 'withdraw'
-      network: NetworkId
-      wallet: string
-      from: string
-      to: string
-      amount: string
-    }
-  | {
-      command: 'remark'
-      network: NetworkId
-      wallet: string
-      from: string
-      data: string
-    }
-
 function mainnetWarning(pending: PendingTransaction): string {
   return pending.command === 'remark'
     ? 'Mainnet: the fee is paid in real AI3 tokens.'
@@ -67,17 +51,19 @@ function mainnetWarning(pending: PendingTransaction): string {
 
 /**
  * Commands that move tokens or publish a remark sign only when --confirm is
- * passed. Without it, print what would be sent, set exit status 2, and return
- * false so the caller stops before any key is decrypted.
+ * passed, and the signing functions in lib/ refuse anything but the
+ * confirmation returned here. Without --confirm, print what would be sent, set
+ * exit status 2, and return undefined so the caller stops before any key is
+ * decrypted.
  */
-function confirmedToSend(flags: Record<string, string>, pending: PendingTransaction): boolean {
-  let confirmed = false
+function confirmedToSend(flags: Record<string, string>, pending: PendingTransaction): ConfirmedTransaction | undefined {
+  let confirmed: ConfirmedTransaction | undefined
   try {
-    confirmed = isConfirmed(flags)
+    confirmed = confirmTransaction(flags, pending)
   } catch (err) {
     error(err instanceof Error ? err.message : String(err))
   }
-  if (confirmed) return true
+  if (confirmed) return confirmed
 
   output({
     confirmed: false,
@@ -91,7 +77,7 @@ function confirmedToSend(flags: Record<string, string>, pending: PendingTransact
   })
   console.error('Not sent: re-run with --confirm once the user has approved this transaction.')
   process.exitCode = UNCONFIRMED_EXIT_CODE
-  return false
+  return undefined
 }
 
 async function handleWallet(subcommand: string | undefined, flags: Record<string, string>): Promise<void> {
@@ -202,15 +188,14 @@ async function handleTransfer(flags: Record<string, string>): Promise<void> {
   const network = resolveNetwork(flags.network)
   const info = await getWalletInfo(from)
   const toAddress = normalizeAddress(to)
-  if (!confirmedToSend(flags, { command: 'transfer', network, wallet: from, from: info.address, to: toAddress, amount })) {
-    return
-  }
+  const confirmed = confirmedToSend(flags, { command: 'transfer', network, wallet: from, from: info.address, to: toAddress, amount })
+  if (!confirmed) return
 
   const pair = await loadWallet(from)
   const api = await connectApi(network)
 
   try {
-    const result = await transferTokens(api, pair, to, amount, network)
+    const result = await transferTokens(api, pair, to, amount, network, confirmed)
     output(result)
   } finally {
     await disconnectApi(api)
@@ -226,15 +211,14 @@ async function handleRemark(flags: Record<string, string>): Promise<void> {
 
   const network = resolveNetwork(flags.network)
   const info = await getWalletInfo(from)
-  if (!confirmedToSend(flags, { command: 'remark', network, wallet: from, from: info.address, data })) {
-    return
-  }
+  const confirmed = confirmedToSend(flags, { command: 'remark', network, wallet: from, from: info.address, data })
+  if (!confirmed) return
 
   const pair = await loadWallet(from)
   const api = await connectApi(network)
 
   try {
-    const result = await submitRemark(api, pair, data, network)
+    const result = await submitRemark(api, pair, data, network, confirmed)
     output(result)
   } finally {
     await disconnectApi(api)
@@ -309,9 +293,8 @@ async function handleFundEvm(flags: Record<string, string>): Promise<void> {
 
   const network = resolveNetwork(flags.network)
   const info = await getWalletInfo(from)
-  if (!confirmedToSend(flags, { command: 'fund-evm', network, wallet: from, from: info.address, to: info.evmAddress, amount })) {
-    return
-  }
+  const confirmed = confirmedToSend(flags, { command: 'fund-evm', network, wallet: from, from: info.address, to: info.evmAddress, amount })
+  if (!confirmed) return
 
   // The consensus keypair signs the XDM extrinsic that credits the wallet's own EVM address
   const pair = await loadWallet(from)
@@ -319,7 +302,7 @@ async function handleFundEvm(flags: Record<string, string>): Promise<void> {
   const api = await connectApi(network)
 
   try {
-    const result = await fundEvm(api, pair, info.evmAddress, amount, network)
+    const result = await fundEvm(api, pair, info.evmAddress, amount, network, confirmed)
     output(result)
   } finally {
     await disconnectApi(api)
@@ -336,9 +319,8 @@ async function handleWithdraw(flags: Record<string, string>): Promise<void> {
 
   const network = resolveNetwork(flags.network)
   const info = await getWalletInfo(from)
-  if (!confirmedToSend(flags, { command: 'withdraw', network, wallet: from, from: info.evmAddress, to: info.address, amount })) {
-    return
-  }
+  const confirmed = confirmedToSend(flags, { command: 'withdraw', network, wallet: from, from: info.evmAddress, to: info.address, amount })
+  if (!confirmed) return
 
   // The EVM private key signs the precompile transaction that credits the wallet's own consensus address
   const { privateKey } = await loadEvmPrivateKey(from)
@@ -347,7 +329,7 @@ async function handleWithdraw(flags: Record<string, string>): Promise<void> {
 
   try {
     const signer = createEvmSigner(privateKey, provider)
-    const result = await withdrawToConsensus(signer, info.address, amount, network)
+    const result = await withdrawToConsensus(signer, info.address, amount, network, confirmed)
     output(result)
   } finally {
     await disconnectEvmProvider(provider)
@@ -369,9 +351,8 @@ async function handleEvmTransfer(flags: Record<string, string>): Promise<void> {
   // Validate destination is an EVM address
   const toAddress = normalizeEvmAddress(to)
   const info = await getWalletInfo(from)
-  if (!confirmedToSend(flags, { command: 'evm-transfer', network, wallet: from, from: info.evmAddress, to: toAddress, amount })) {
-    return
-  }
+  const confirmed = confirmedToSend(flags, { command: 'evm-transfer', network, wallet: from, from: info.evmAddress, to: toAddress, amount })
+  if (!confirmed) return
 
   // Load EVM private key from wallet (requires passphrase)
   const { privateKey } = await loadEvmPrivateKey(from)
@@ -380,7 +361,7 @@ async function handleEvmTransfer(flags: Record<string, string>): Promise<void> {
 
   try {
     const signer = createEvmSigner(privateKey, provider)
-    const result = await transferEvmTokens(signer, toAddress, amount, network)
+    const result = await transferEvmTokens(signer, toAddress, amount, network, confirmed)
     output(result)
   } finally {
     await disconnectEvmProvider(provider)

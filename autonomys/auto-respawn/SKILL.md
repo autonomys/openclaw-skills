@@ -1,6 +1,6 @@
 ---
 name: auto-respawn
-version: 1.4.0
+version: 1.4.1
 license: Apache-2.0
 description: >
   Your agent always comes back. Anchor identity and memory on-chain so any new
@@ -317,7 +317,7 @@ Check both consensus and EVM balances for a wallet in a single call. Use this to
 }
 ```
 
-A `remark` preview shows `data` in place of `to` and `amount`. On mainnet the preview also carries a `warning`. Show the user the preview, and re-run the same command with `--confirm` only after they approve it. No key is decrypted until `--confirm` is given.
+A `remark` preview shows `data` in place of `to` and `amount`. On mainnet the preview also carries a `warning`. Show the user the preview, and re-run the same command with `--confirm` only after they approve it. No key is decrypted until `--confirm` is given, and the signing code itself refuses any transaction that was not confirmed with exactly the details in the preview.
 
 ### Transfer Tokens
 

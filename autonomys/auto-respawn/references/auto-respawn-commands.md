@@ -10,7 +10,7 @@ All commands run from the auto-respawn skill directory, after `npm ci --omit=dev
 { "confirmed": false, "command": "fund-evm", "network": "chronos", "wallet": "my-agent", "from": "su...", "to": "0x...", "amount": "1", "symbol": "tAI3", "next": "Nothing was sent. ..." }
 ```
 
-On mainnet the preview also has a `warning`. Show the preview to the user and re-run the same command with `--confirm` only after they approve that exact transaction. `--confirm` takes no value.
+On mainnet the preview also has a `warning`. Show the preview to the user and re-run the same command with `--confirm` only after they approve that exact transaction. `--confirm` takes no value. The signing functions in `lib/` also check the confirmation, and refuse to sign anything that differs from what was previewed.
 
 ## Wallet Management
 
