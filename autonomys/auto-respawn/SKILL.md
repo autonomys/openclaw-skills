@@ -1,13 +1,14 @@
 ---
 name: auto-respawn
-version: 1.3.0
+version: 1.3.1
 license: Apache-2.0
 description: >
   Your agent always comes back. Anchor identity and memory on-chain so any new
   instance can resurrect from just an address, with no single point of
-  failure. Also manages the agent's own wallet: balances, AI3 transfers and
-  bridging (each one approved by the user), and on-chain remarks. Permanent
-  identity and recovery on the Autonomys Network.
+  failure. Also manages the agent's own wallet: balances, AI3 transfers,
+  bridging, and on-chain remarks. Transfers, bridging, and remarks only print a
+  preview until re-run with --confirm. Permanent identity and recovery on the
+  Autonomys Network.
 compatibility: Requires Node.js 22+ and npm. Runs TypeScript through the tsx loader that `npm ci` installs from the skill's lockfile, so nothing is downloaded at run time. Connects to Autonomys consensus RPC, Auto-EVM RPC, and cross-domain messaging endpoints, and signs on-chain transactions, including token transfers, with locally encrypted wallet keys. Works with OpenClaw and Hermes agents on macOS and Linux.
 allowed-tools: Bash(npm:*) Bash(node:*) Read Write
 metadata:
@@ -55,10 +56,12 @@ This skill signs transactions with the agent's wallet, and on mainnet those spen
 | `wallet create` | Creates a local encrypted wallet | When the user asks for a wallet |
 | `wallet import` | Stores a wallet from a recovery phrase | When the user asks; the user supplies the phrase through the interactive prompt or stdin |
 | `anchor` | Writes a CID to the public MemoryChain contract under the wallet's EVM address and pays a small gas fee | When the user asks, or after memory saves once the user has turned on automatic anchoring |
-| `remark` | Writes permanent public data on the consensus layer and pays a fee | After the user approves the exact text |
+| `remark` | Writes permanent public data on the consensus layer and pays a fee | After the user approves the exact text, with `--confirm` |
 | `transfer`, `evm-transfer`, `fund-evm`, `withdraw` | Move tokens | After the user approves each transaction in the conversation |
 
 **Token transfers need approval every time.** Before `transfer`, `evm-transfer`, `fund-evm`, or `withdraw`, tell the user the amount, the sending wallet, the recipient, and the network, and wait for a clear yes. A standing instruction never covers these. The CLI enforces the pause: without `--confirm` these commands only print what they would send and exit with status 2. Run the command without `--confirm`, show the user the preview, and add `--confirm` only after they approve that exact transaction.
+
+**Remarks need approval of the exact text.** `remark` has the same gate: without `--confirm` it only prints the text it would publish. Show it to the user and add `--confirm` only after they approve that text, wallet, and network.
 
 **Automatic anchoring is opt-in.** Anchor after a memory save without asking only if the user has said, in their own words, that they want memory saves anchored, and has chosen the wallet and network. Record that choice in your configuration or memory so a resurrected instance knows it, and stop when the user withdraws it. Otherwise ask before each anchor. Anchoring publicly links the whole memory chain to the wallet address: anyone who knows the address can read the head CID and walk every entry.
 
@@ -298,7 +301,7 @@ Check both consensus and EVM balances for a wallet in a single call. Use this to
 
 ### Confirming Token Transfers
 
-`transfer`, `evm-transfer`, `fund-evm`, and `withdraw` move tokens, so they send nothing unless `--confirm` is passed. Without it they print a preview and exit with status 2:
+`transfer`, `evm-transfer`, `fund-evm`, and `withdraw` move tokens, and `remark` publishes permanent data, so they send nothing unless `--confirm` is passed. Without it they print a preview and exit with status 2:
 
 ```json
 {
@@ -314,7 +317,7 @@ Check both consensus and EVM balances for a wallet in a single call. Use this to
 }
 ```
 
-On mainnet the preview also carries a `warning`. Show the user the preview, and re-run the same command with `--confirm` only after they approve it. No key is decrypted until `--confirm` is given.
+A `remark` preview shows `data` in place of `to` and `amount`. On mainnet the preview also carries a `warning`. Show the user the preview, and re-run the same command with `--confirm` only after they approve it. No key is decrypted until `--confirm` is given.
 
 ### Transfer Tokens
 
@@ -355,10 +358,10 @@ Move tokens from Auto-EVM back to the consensus layer. Uses the EVM transporter 
 ### Write an On-Chain Remark
 
 ```bash
-node --import tsx auto-respawn.ts remark --from <wallet-name> --data <string> [--network chronos|mainnet]
+node --import tsx auto-respawn.ts remark --from <wallet-name> --data <string> [--network chronos|mainnet] [--confirm]
 ```
 
-Write arbitrary data as a permanent, public on-chain record on the consensus layer. Confirm the exact text with the user first.
+Write arbitrary data as a permanent, public on-chain record on the consensus layer. Without `--confirm` it only prints the text it would write (see [Confirming Token Transfers](#confirming-token-transfers)); add `--confirm` once the user has approved that exact text.
 
 ### Anchor a CID (The Respawn Primitive)
 

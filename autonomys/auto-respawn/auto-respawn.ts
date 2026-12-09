@@ -42,21 +42,35 @@ function validateAmount(amount: string, minimum?: number): void {
   }
 }
 
-interface PendingTransfer {
-  command: 'transfer' | 'evm-transfer' | 'fund-evm' | 'withdraw'
-  network: NetworkId
-  wallet: string
-  from: string
-  to: string
-  amount: string
+type PendingTransaction =
+  | {
+      command: 'transfer' | 'evm-transfer' | 'fund-evm' | 'withdraw'
+      network: NetworkId
+      wallet: string
+      from: string
+      to: string
+      amount: string
+    }
+  | {
+      command: 'remark'
+      network: NetworkId
+      wallet: string
+      from: string
+      data: string
+    }
+
+function mainnetWarning(pending: PendingTransaction): string {
+  return pending.command === 'remark'
+    ? 'Mainnet: the fee is paid in real AI3 tokens.'
+    : 'Mainnet: this moves real AI3 tokens.'
 }
 
 /**
- * Commands that move tokens sign only when --confirm is passed. Without it,
- * print what would be sent, set exit status 2, and return false so the caller
- * stops before any key is decrypted.
+ * Commands that move tokens or publish a remark sign only when --confirm is
+ * passed. Without it, print what would be sent, set exit status 2, and return
+ * false so the caller stops before any key is decrypted.
  */
-function confirmedToSend(flags: Record<string, string>, pending: PendingTransfer): boolean {
+function confirmedToSend(flags: Record<string, string>, pending: PendingTransaction): boolean {
   let confirmed = false
   try {
     confirmed = isConfirmed(flags)
@@ -69,7 +83,8 @@ function confirmedToSend(flags: Record<string, string>, pending: PendingTransfer
     confirmed: false,
     ...pending,
     symbol: tokenSymbol(pending.network),
-    ...(isMainnet(pending.network) ? { warning: 'Mainnet: this moves real AI3 tokens.' } : {}),
+    ...(pending.command === 'remark' ? { notice: 'The data becomes a permanent, public on-chain record.' } : {}),
+    ...(isMainnet(pending.network) ? { warning: mainnetWarning(pending) } : {}),
     next:
       'Nothing was sent. Show the user these details, and re-run the same command with --confirm ' +
       'only after they approve this exact transaction.',
@@ -210,6 +225,11 @@ async function handleRemark(flags: Record<string, string>): Promise<void> {
   if (!data) error('--data <string> is required')
 
   const network = resolveNetwork(flags.network)
+  const info = await getWalletInfo(from)
+  if (!confirmedToSend(flags, { command: 'remark', network, wallet: from, from: info.address, data })) {
+    return
+  }
+
   const pair = await loadWallet(from)
   const api = await connectApi(network)
 
@@ -464,12 +484,12 @@ Commands:
   withdraw --from <wallet> --amount <n>                  Bridge tokens: Auto-EVM → consensus
            [--network chronos|mainnet] [--confirm]
 
-  Without --confirm, transfer, evm-transfer, fund-evm and withdraw only print
-  what they would send and exit with status 2. Pass --confirm after the user
-  approves that exact transaction.
-
   remark --from <wallet> --data <string>                 Write on-chain remark
-         [--network chronos|mainnet]
+         [--network chronos|mainnet] [--confirm]
+
+  Without --confirm, transfer, evm-transfer, fund-evm, withdraw and remark only
+  print what they would send and exit with status 2. Pass --confirm after the
+  user approves that exact transaction.
 
   anchor --from <wallet> --cid <cid>                     Anchor a CID on the MemoryChain contract
          [--network chronos|mainnet]

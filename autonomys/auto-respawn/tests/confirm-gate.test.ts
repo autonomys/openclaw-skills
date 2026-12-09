@@ -51,7 +51,7 @@ afterAll(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
-describe('token-moving commands without --confirm', () => {
+describe('signing commands without --confirm', () => {
   const cases = [
     { command: 'transfer', args: () => ['--to', address, '--amount', '1.5'], from: () => address, to: () => address },
     { command: 'evm-transfer', args: () => ['--to', evmAddress, '--amount', '0.5'], from: () => evmAddress, to: () => evmAddress },
@@ -84,6 +84,31 @@ describe('token-moving commands without --confirm', () => {
     const preview = JSON.parse(result.stdout)
     expect(preview).toMatchObject({ network: 'mainnet', symbol: 'AI3' })
     expect(preview.warning).toMatch(/real AI3/)
+  }, TIMEOUT_MS)
+
+  it('remark prints the exact data, writes nothing, and exits 2', async () => {
+    const result = await cli(['remark', '--from', 'gate', '--data', 'hello chain'])
+    expect(result.code).toBe(2)
+    expect(result.stderr).toMatch(/Not sent/)
+    const preview = JSON.parse(result.stdout)
+    expect(preview).toMatchObject({
+      confirmed: false,
+      command: 'remark',
+      network: 'chronos',
+      wallet: 'gate',
+      from: address,
+      data: 'hello chain',
+    })
+    expect(preview.notice).toMatch(/permanent, public/)
+    expect(preview.warning).toBeUndefined()
+  }, TIMEOUT_MS)
+
+  it('warns about the real AI3 fee for a mainnet remark', async () => {
+    const result = await cli(['remark', '--from', 'gate', '--data', 'hello chain', '--network', 'mainnet'])
+    expect(result.code).toBe(2)
+    const preview = JSON.parse(result.stdout)
+    expect(preview).toMatchObject({ command: 'remark', network: 'mainnet', symbol: 'AI3' })
+    expect(preview.warning).toMatch(/fee is paid in real AI3/)
   }, TIMEOUT_MS)
 
   it('rejects a value passed to --confirm', async () => {

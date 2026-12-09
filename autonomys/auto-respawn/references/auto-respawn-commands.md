@@ -4,7 +4,7 @@ All commands run from the auto-respawn skill directory, after `npm ci --omit=dev
 
 ## Confirming Token Transfers
 
-`transfer`, `evm-transfer`, `fund-evm`, and `withdraw` move tokens. They sign and send only when `--confirm` is passed. Without it they decrypt no key, print a preview, and exit with status 2:
+`transfer`, `evm-transfer`, `fund-evm`, and `withdraw` move tokens, and `remark` writes permanent public data. They sign and send only when `--confirm` is passed. Without it they decrypt no key, print a preview, and exit with status 2:
 
 ```json
 { "confirmed": false, "command": "fund-evm", "network": "chronos", "wallet": "my-agent", "from": "su...", "to": "0x...", "amount": "1", "symbol": "tAI3", "next": "Nothing was sent. ..." }
@@ -161,13 +161,14 @@ Bridges tokens from Auto-EVM back to the same wallet's consensus address. Uses t
 ## Remark
 
 ```bash
-node --import tsx auto-respawn.ts remark --from <wallet-name> --data <string> [--network chronos|mainnet]
+node --import tsx auto-respawn.ts remark --from <wallet-name> --data <string> [--network chronos|mainnet] [--confirm]
 ```
 
 Writes arbitrary data as a permanent, public on-chain record via `system.remark` on the consensus layer. Confirm the exact text with the user first.
 
 - `--from` — name of the saved wallet
 - `--data` — the data to anchor (typically a CID like `bafkr6ie...`)
+- `--confirm`: sign and send. Without it the command only prints a preview of the data and exits with status 2 (see [Confirming Token Transfers](#confirming-token-transfers))
 - Returns JSON: `{ success, txHash, blockHash, from, data, network, symbol }`
 
 ## Anchor (Auto-EVM)
