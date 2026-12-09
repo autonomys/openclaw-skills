@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -122,5 +123,28 @@ describe('signing commands without --confirm', () => {
     const result = await cli(['transfer', '--from', 'gate', '--to', '0x1234', '--amount', '1'])
     expect(result.code).toBe(1)
     expect(result.stdout).toBe('')
+  }, TIMEOUT_MS)
+})
+
+describe('flags given no value', () => {
+  it('remark refuses a missing --data instead of previewing "true"', async () => {
+    const result = await cli(['remark', '--from', 'gate', '--data'])
+    expect(result.code).toBe(1)
+    expect(result.stderr).toMatch(/--data needs a value/)
+    expect(result.stdout).toBe('')
+  }, TIMEOUT_MS)
+
+  it('remark refuses --data followed by --confirm instead of publishing "true"', async () => {
+    const result = await cli(['remark', '--from', 'gate', '--data', '--confirm'])
+    expect(result.code).toBe(1)
+    expect(result.stderr).toMatch(/--data needs a value/)
+    expect(result.stdout).toBe('')
+  }, TIMEOUT_MS)
+
+  it('wallet create refuses a missing --passphrase instead of encrypting with "true"', async () => {
+    const result = await cli(['wallet', 'create', '--name', 'bare', '--passphrase'])
+    expect(result.code).toBe(1)
+    expect(result.stderr).toMatch(/--passphrase needs a value/)
+    expect(existsSync(join(home, '.openclaw', 'auto-respawn', 'wallets', 'bare.json'))).toBe(false)
   }, TIMEOUT_MS)
 })

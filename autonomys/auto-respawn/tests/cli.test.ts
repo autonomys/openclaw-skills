@@ -62,6 +62,28 @@ describe('parseArgs', () => {
     expect(result.flags.verbose).toBe('true')
     expect(result.flags['dry-run']).toBe('true')
   })
+
+  it('rejects a value flag at the end with no value', () => {
+    expect(() => parseArgs(argv('remark', '--from', 'alice', '--data'))).toThrow(/--data needs a value/)
+  })
+
+  it('rejects a value flag followed by another flag', () => {
+    expect(() => parseArgs(argv('remark', '--from', 'alice', '--data', '--confirm'))).toThrow(
+      /--data needs a value/,
+    )
+    expect(() => parseArgs(argv('wallet', 'create', '--passphrase', '--name', 'alice'))).toThrow(
+      /--passphrase needs a value/,
+    )
+  })
+
+  it('rejects an empty value for a value flag', () => {
+    expect(() => parseArgs(argv('remark', '--from', 'alice', '--data', ''))).toThrow(/--data needs a value/)
+  })
+
+  it('accepts "true" when it is given as the value', () => {
+    const result = parseArgs(argv('remark', '--from', 'alice', '--data', 'true', '--confirm'))
+    expect(result.flags).toEqual({ from: 'alice', data: 'true', confirm: 'true' })
+  })
 })
 
 describe('validateAmount', () => {

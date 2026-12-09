@@ -504,9 +504,8 @@ Environment:
 }
 
 async function main(): Promise<void> {
-  const { command, subcommand, flags, positional } = parseArgs(process.argv)
-
   try {
+    const { command, subcommand, flags, positional } = parseArgs(process.argv)
     switch (command) {
       case 'wallet':
         await handleWallet(subcommand, flags)
