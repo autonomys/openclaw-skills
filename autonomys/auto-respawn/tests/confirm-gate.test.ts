@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -51,7 +52,7 @@ afterAll(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
-describe('token-moving commands without --confirm', () => {
+describe('signing commands without --confirm', () => {
   const cases = [
     { command: 'transfer', args: () => ['--to', address, '--amount', '1.5'], from: () => address, to: () => address },
     { command: 'evm-transfer', args: () => ['--to', evmAddress, '--amount', '0.5'], from: () => evmAddress, to: () => evmAddress },
@@ -86,6 +87,31 @@ describe('token-moving commands without --confirm', () => {
     expect(preview.warning).toMatch(/real AI3/)
   }, TIMEOUT_MS)
 
+  it('remark prints the exact data, writes nothing, and exits 2', async () => {
+    const result = await cli(['remark', '--from', 'gate', '--data', 'hello chain'])
+    expect(result.code).toBe(2)
+    expect(result.stderr).toMatch(/Not sent/)
+    const preview = JSON.parse(result.stdout)
+    expect(preview).toMatchObject({
+      confirmed: false,
+      command: 'remark',
+      network: 'chronos',
+      wallet: 'gate',
+      from: address,
+      data: 'hello chain',
+    })
+    expect(preview.notice).toMatch(/permanent, public/)
+    expect(preview.warning).toBeUndefined()
+  }, TIMEOUT_MS)
+
+  it('warns about the real AI3 fee for a mainnet remark', async () => {
+    const result = await cli(['remark', '--from', 'gate', '--data', 'hello chain', '--network', 'mainnet'])
+    expect(result.code).toBe(2)
+    const preview = JSON.parse(result.stdout)
+    expect(preview).toMatchObject({ command: 'remark', network: 'mainnet', symbol: 'AI3' })
+    expect(preview.warning).toMatch(/fee is paid in real AI3/)
+  }, TIMEOUT_MS)
+
   it('rejects a value passed to --confirm', async () => {
     const result = await cli(['fund-evm', '--from', 'gate', '--amount', '1', '--confirm', 'yes'])
     expect(result.code).toBe(1)
@@ -97,5 +123,28 @@ describe('token-moving commands without --confirm', () => {
     const result = await cli(['transfer', '--from', 'gate', '--to', '0x1234', '--amount', '1'])
     expect(result.code).toBe(1)
     expect(result.stdout).toBe('')
+  }, TIMEOUT_MS)
+})
+
+describe('flags given no value', () => {
+  it('remark refuses a missing --data instead of previewing "true"', async () => {
+    const result = await cli(['remark', '--from', 'gate', '--data'])
+    expect(result.code).toBe(1)
+    expect(result.stderr).toMatch(/--data needs a value/)
+    expect(result.stdout).toBe('')
+  }, TIMEOUT_MS)
+
+  it('remark refuses --data followed by --confirm instead of publishing "true"', async () => {
+    const result = await cli(['remark', '--from', 'gate', '--data', '--confirm'])
+    expect(result.code).toBe(1)
+    expect(result.stderr).toMatch(/--data needs a value/)
+    expect(result.stdout).toBe('')
+  }, TIMEOUT_MS)
+
+  it('wallet create refuses a missing --passphrase instead of encrypting with "true"', async () => {
+    const result = await cli(['wallet', 'create', '--name', 'bare', '--passphrase'])
+    expect(result.code).toBe(1)
+    expect(result.stderr).toMatch(/--passphrase needs a value/)
+    expect(existsSync(join(home, '.openclaw', 'auto-respawn', 'wallets', 'bare.json'))).toBe(false)
   }, TIMEOUT_MS)
 })

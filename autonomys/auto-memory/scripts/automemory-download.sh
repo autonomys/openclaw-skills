@@ -42,6 +42,11 @@ if [[ -n "$OUTPUT" ]]; then
     exit 1
   fi
   OUTPUT="$OUTPUT_RESOLVED"
+  # Download into a new private directory beside the destination and rename the
+  # file into place afterwards, so curl never writes through the destination path.
+  PARTIAL_DIR="$(mktemp -d "$(dirname "$OUTPUT")/.automemory-download.XXXXXX")"
+  trap 'rm -rf "$PARTIAL_DIR"' EXIT
+  PARTIAL="$PARTIAL_DIR/download"
 fi
 
 GATEWAY="https://gateway.autonomys.xyz"
@@ -69,13 +74,6 @@ if [[ -z "$OUTPUT" ]]; then
   curl -sS --fail "$AD_DOWNLOAD_URL/downloads/$CID" 2>/dev/null \
     || curl -sS --fail "$GATEWAY/file/$CID"
 else
-  # Download into a new file beside the destination and rename it into place
-  # afterwards, so curl never writes through the destination path.
-  PARTIAL="$(mktemp "$(dirname "$OUTPUT")/.automemory-download.XXXXXX")"
-  trap 'rm -f "$PARTIAL"' EXIT
-  # mktemp creates the file 0600; give it the mode curl would have used.
-  chmod "$(printf '%o' $(( 0666 & ~$(umask) )))" "$PARTIAL"
-
   HTTP_CODE=$(download_to_file "$AD_DOWNLOAD_URL/downloads/$CID" "$PARTIAL")
   if [[ "$HTTP_CODE" -ge 200 && "$HTTP_CODE" -lt 300 ]]; then
     place_download

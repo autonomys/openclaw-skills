@@ -83,14 +83,15 @@ am_expand_tilde() {
 AM_OPENCLAW_HOME="$(am_expand_tilde "${OPENCLAW_HOME:-$HOME}" "$HOME")"
 AM_STATE_DIR="$(am_expand_tilde "${OPENCLAW_STATE_DIR:-}" "$AM_OPENCLAW_HOME")"
 if [[ -z "$AM_STATE_DIR" ]]; then
-  _am_profile_re='^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$'
-  if [[ "${OPENCLAW_PROFILE:-}" =~ $_am_profile_re ]] &&
-    [[ "$(printf '%s' "$OPENCLAW_PROFILE" | LC_ALL=C tr '[:upper:]' '[:lower:]')" != default ]]; then
+  _am_profile_re='^[A-Za-z0-9][A-Za-z0-9_-]*$'
+  _am_default_re='^[Dd][Ee][Ff][Aa][Uu][Ll][Tt]$'
+  if [[ "${OPENCLAW_PROFILE:-}" =~ $_am_profile_re && ${#OPENCLAW_PROFILE} -le 64 ]] &&
+    ! [[ "$OPENCLAW_PROFILE" =~ $_am_default_re ]]; then
     AM_STATE_DIR="$AM_OPENCLAW_HOME/.openclaw-$OPENCLAW_PROFILE"
   else
     AM_STATE_DIR="$AM_OPENCLAW_HOME/.openclaw"
   fi
-  unset _am_profile_re
+  unset _am_profile_re _am_default_re
 fi
 if [[ -n "${OPENCLAW_DIR:-}" ]]; then
   AM_CONFIG_FILE="$OPENCLAW_DIR/openclaw.json"
@@ -151,11 +152,14 @@ AM_LEGACY_CONTINUED_FILE="$AM_LEGACY_STATE_FILE.continued"
 # the workspace lookup moved its state. The next save writes the given one.
 # The legacy file is skipped when an agent works in its workspace, since it is
 # then that agent's live state, and once another workspace has continued it.
-# Usage: am_state_file_to_read "$WORKSPACE/memory/automemory-state.json"
+# Pass quiet as the second argument to leave out the note about the legacy file.
+# Usage: am_state_file_to_read "$WORKSPACE/memory/automemory-state.json" [quiet]
 am_state_file_to_read() {
   if [[ ! -f "$1" && -f "$AM_LEGACY_STATE_FILE" && ! -f "$AM_LEGACY_CONTINUED_FILE" ]] &&
     ! am_is_agent_workspace "$AM_LEGACY_WORKSPACE"; then
-    echo "Note: no chain state in $1 yet; continuing from $AM_LEGACY_STATE_FILE" >&2
+    if [[ "${2:-}" != quiet ]]; then
+      echo "Note: no chain state in $1 yet; continuing from $AM_LEGACY_STATE_FILE" >&2
+    fi
     printf '%s\n' "$AM_LEGACY_STATE_FILE"
   else
     printf '%s\n' "$1"

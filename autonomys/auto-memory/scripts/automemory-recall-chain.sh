@@ -184,7 +184,8 @@ while [[ -n "$CID" && "$CID" != "null" && $COUNT -lt $LIMIT ]]; do
   fi
 
   if [[ -n "$OUTPUT_DIR" ]]; then
-    echo "$EXPERIENCE" > "$OUTPUT_DIR/$(printf '%04d' $COUNT)-$CID.json"
+    printf -v ENTRY_NUMBER '%04d' "$COUNT"
+    echo "$EXPERIENCE" > "$OUTPUT_DIR/$ENTRY_NUMBER-$CID.json"
     echo "[$COUNT] Saved $CID" >&2
   else
     echo "$EXPERIENCE"
@@ -227,10 +228,13 @@ if [[ "$RESTORE_STATE" == true && $COUNT -gt 0 ]]; then
   else
     echo "State restored: lastCid=$HEAD_CID, chainLength=$COUNT" >&2
   fi
-elif [[ $COUNT -gt 0 && ! -f "$(am_state_file_to_read "$STATE_FILE" 2>/dev/null)" ]]; then
-  echo "" >&2
-  echo "Note: there is no local memory state, so the next automemory-save-memory.sh will start a new chain." >&2
-  echo "If this is your own chain, run this again with --restore-state so new memories link to $HEAD_CID." >&2
+elif [[ $COUNT -gt 0 ]]; then
+  STATE_FILE_IN="$(am_state_file_to_read "$STATE_FILE" quiet)"
+  if [[ ! -f "$STATE_FILE_IN" ]]; then
+    echo "" >&2
+    echo "Note: there is no local memory state, so the next automemory-save-memory.sh will start a new chain." >&2
+    echo "If this is your own chain, run this again with --restore-state so new memories link to $HEAD_CID." >&2
+  fi
 fi
 
 echo "" >&2

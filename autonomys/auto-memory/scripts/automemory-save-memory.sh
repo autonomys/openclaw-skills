@@ -193,7 +193,7 @@ EXPERIENCE=$(jq -n \
   }')
 
 # Write to temp file and upload via the upload script
-SAFE_AGENT_NAME=$(printf '%s' "$AGENT_NAME" | tr -cd 'A-Za-z0-9_-')
+SAFE_AGENT_NAME=$(tr -cd 'A-Za-z0-9_-' <<<"$AGENT_NAME")
 SAFE_AGENT_NAME="${SAFE_AGENT_NAME:-agent}"
 TMPFILE="$TMPDIR_MEMORY/auto-memory-${SAFE_AGENT_NAME}-$(date -u +%Y%m%dT%H%M%S).json"
 echo "$EXPERIENCE" > "$TMPFILE"
