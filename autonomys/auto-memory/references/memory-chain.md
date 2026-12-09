@@ -8,7 +8,7 @@ This means an agent can be fully reconstructed from a single piece of informatio
 
 ### What to store
 
-What goes into the chain is up to the agent — lightweight notes, full file snapshots, structured data, or anything worth keeping permanently. Because the chain is permanent and walkable, it also enables resurrection: a future instance can start from the head CID (whether read from the local state file or retrieved on-chain via the **auto-respawn** skill) and walk the entire chain to restore whatever was saved.
+Store only what the user asks to keep permanently, following [Consent Before Uploading](../SKILL.md#consent-before-uploading): a decision, a note, a snapshot of a file they name, or structured data. Every entry is public and cannot be deleted, so ask the user first when it is unclear what they want saved, and leave out secrets, credentials, and private data. Because the chain is permanent and walkable, it also enables resurrection: a future instance can start from the head CID (whether read from the local state file or retrieved on-chain via the **auto-respawn** skill) and walk the entire chain to restore whatever was saved.
 
 ## Experience Structure
 
