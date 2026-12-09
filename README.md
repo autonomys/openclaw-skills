@@ -106,7 +106,7 @@ Add them under Settings, Secrets and variables, Actions, or with `gh secret set 
 To create the wallet, run this from `autonomys/auto-respawn` after `bash setup.sh`. It prints the recovery phrase on stderr; store that as `CHRONOS_CI_WALLET_MNEMONIC`:
 
 ```bash
-npx tsx auto-respawn.ts wallet create --name ci
+node --import tsx auto-respawn.ts wallet create --name ci
 ```
 
 #### Topping up the CI wallet
@@ -115,16 +115,16 @@ The job warns when the wallet's EVM balance drops below 0.05 tAI3 and fails belo
 
 1. Request tAI3 at [autonomysfaucet.xyz](https://autonomysfaucet.xyz/). The faucet pays out on Auto-EVM (chain ID 8700) to the browser wallet you connect, such as MetaMask. It needs a GitHub or Discord login and allows one request every 24 hours.
 2. Send the tAI3 from that browser wallet to the CI wallet's EVM address on Auto-EVM. No bridging is needed.
-3. Check the result from `autonomys/auto-respawn` with `npx tsx auto-respawn.ts evm-balance <EVM address> --network chronos`, then re-run the workflow from the Actions tab.
+3. Check the result from `autonomys/auto-respawn` with `node --import tsx auto-respawn.ts evm-balance <EVM address> --network chronos`, then re-run the workflow from the Actions tab.
 
-If the CI wallet holds tAI3 on its consensus address instead, import the wallet from `autonomys/auto-respawn` and bridge it. Without `--mnemonic-stdin`, `wallet import` prompts for the recovery phrase, so the phrase stays out of your shell history. Bridging takes about 10 minutes; the minimum is 1 tAI3, and the consensus side needs a little left over for the bridge fee:
+If the CI wallet holds tAI3 on its consensus address instead, import the wallet from `autonomys/auto-respawn` and bridge it. Without `--mnemonic-stdin`, `wallet import` prompts for the recovery phrase, so the phrase stays out of your shell history. Bridging takes about 10 minutes; the minimum is 1 tAI3, and the consensus side needs a little left over for the bridge fee. Without `--confirm`, `fund-evm` only prints what it would send:
 
 ```bash
-npx tsx auto-respawn.ts wallet import --name ci
+node --import tsx auto-respawn.ts wallet import --name ci
 ```
 
 ```bash
-npx tsx auto-respawn.ts fund-evm --from ci --amount 1 --network chronos
+node --import tsx auto-respawn.ts fund-evm --from ci --amount 1 --network chronos --confirm
 ```
 
 ## Publishing

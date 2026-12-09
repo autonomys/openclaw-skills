@@ -46,7 +46,7 @@ npm ci                 # Install dependencies from the committed lockfile
 npm run typecheck      # tsc --noEmit
 npm run lint           # eslint .
 npm test               # vitest run (unit tests)
-npx tsx auto-respawn.ts <command>  # Run the CLI
+node --import tsx auto-respawn.ts <command>  # Run the CLI (tsx from the local node_modules, never fetched)
 ```
 
 ### auto-memory (shell scripts)
@@ -84,7 +84,9 @@ These scripts get the ClawHub layout from `lay_out_like_clawhub` in `.github/scr
 - Errors re-thrown from catch blocks must preserve the original: `throw new Error('message', { cause: err })`
 - CLI outputs structured JSON on stdout, human-readable errors to stderr
 - `package-lock.json` is committed and published to ClawHub, and `setup.sh` installs from it with `npm ci --omit=dev`. Without it every user resolves the dependency tree afresh, so an upstream release can break installs with no change here. Refresh it with npm 11 (`npx npm@11 install`) and commit the result: npm 10 can't resolve this tree from scratch, and run against the existing lockfile it strips the `libc` fields from platform-specific entries
-- `tsx` is a runtime dependency (the documented commands run `npx tsx auto-respawn.ts`), so it lives in `dependencies`, not `devDependencies`
+- `tsx` is a runtime dependency (the documented commands run `node --import tsx auto-respawn.ts`), so it lives in `dependencies`, not `devDependencies`. Document that form rather than `npx tsx`: Node resolves `--import tsx` only from installed `node_modules` folders (the skill's own, or a parent directory's), while `npx` downloads the latest tsx when the local copy is missing, which ClawHub's audit flags
+- `transfer`, `evm-transfer`, `fund-evm`, and `withdraw` sign only with `--confirm`; without it they print a preview and exit 2 before decrypting any key. Keep any new command that moves tokens behind the same gate
+- `package.json` overrides two transitive dependencies so `npm audit --omit=dev` stays clean: `ethers`' exact `ws` pin moves to a patched 8.x (GHSA-37g9-w4hg-h9qr), and `zod` moves to 4.x (GHSA-mrhx-c7xc-m3w5), which `@autonomys/auto-consensus` declares as `^3` but only uses for one two-field `z.object` in `transactionFees`. Drop each override once the upstream package depends on a fixed version
 
 ### Shell (auto-memory)
 

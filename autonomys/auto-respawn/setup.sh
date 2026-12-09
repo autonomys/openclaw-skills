@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Setup auto-respawn — install Node.js dependencies and tsx
+# Setup auto-respawn: install the locked Node.js dependencies (including tsx)
 # Usage: bash setup.sh
 # Run this after `clawhub install` (the CLI doesn't execute install steps automatically)
 
@@ -67,12 +67,13 @@ else
 fi
 echo ""
 
-# Check for tsx
-if ! command -v tsx &>/dev/null && ! npx tsx --version &>/dev/null 2>&1; then
-  echo "Installing tsx (TypeScript executor)..."
-  "$PKG_MANAGER" install -g tsx
+# tsx is a locked dependency, so the install above provides it. Nothing is
+# installed globally or fetched at run time.
+if [[ -f "$SCRIPT_DIR/node_modules/tsx/package.json" ]]; then
+  echo "✓ tsx $(node -p "require(process.argv[1]).version" "$SCRIPT_DIR/node_modules/tsx/package.json") installed from the lockfile"
 else
-  echo "✓ tsx available"
+  echo "Error: tsx is missing from $SCRIPT_DIR/node_modules after installing dependencies" >&2
+  exit 1
 fi
 
 echo ""
@@ -80,9 +81,9 @@ echo "╔═══════════════════════�
 echo "║  Setup complete!                         ║"
 echo "╚══════════════════════════════════════════╝"
 echo ""
-echo "Next steps:"
-echo "  1. Create a wallet:  npx tsx auto-respawn.ts wallet create --name my-agent"
+echo "Next steps (run from $SCRIPT_DIR):"
+echo "  1. Create a wallet:  node --import tsx auto-respawn.ts wallet create --name my-agent"
 echo "  2. Fund it:          send tAI3 to its EVM address (0x...). The testnet faucet at"
 echo "                       https://autonomysfaucet.xyz/ pays out on Auto-EVM, so no bridging is needed"
-echo "  3. Verify:           npx tsx auto-respawn.ts balances my-agent"
+echo "  3. Verify:           node --import tsx auto-respawn.ts balances my-agent"
 echo ""
