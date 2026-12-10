@@ -230,18 +230,14 @@ else
   fail "wallet info (exit $RC)"
 fi
 
-# Behaviour newer than the published release (respawn 1.4.2). Move it out of
-# the block once ClawHub serves it, or the nightly install would fail.
-if [[ "$SOURCE" == "checkout" ]]; then
-  mv "$PASSPHRASE_FILE" "$PASSPHRASE_FILE.kept"
-  run_in "$RESPAWN_DIR" "$SKILL_BASH" setup.sh
-  if [[ $RC -eq 0 && ! -e "$PASSPHRASE_FILE" ]] && grep -q "generated none" "$ERR"; then
-    pass "setup.sh rerun with a wallet but no passphrase generates none"
-  else
-    fail "setup.sh rerun with a wallet but no passphrase (exit $RC, or it generated a passphrase the wallet cannot use)"
-  fi
-  mv "$PASSPHRASE_FILE.kept" "$PASSPHRASE_FILE"
+mv "$PASSPHRASE_FILE" "$PASSPHRASE_FILE.kept"
+run_in "$RESPAWN_DIR" "$SKILL_BASH" setup.sh
+if [[ $RC -eq 0 && ! -e "$PASSPHRASE_FILE" ]] && grep -q "generated none" "$ERR"; then
+  pass "setup.sh rerun with a wallet but no passphrase generates none"
+else
+  fail "setup.sh rerun with a wallet but no passphrase (exit $RC, or it generated a passphrase the wallet cannot use)"
 fi
+mv "$PASSPHRASE_FILE.kept" "$PASSPHRASE_FILE"
 
 for network in chronos mainnet; do
   run_in_with_retry "$RESPAWN_DIR" respawn balances smoke --network "$network"
