@@ -1,6 +1,6 @@
 ---
 name: auto-respawn
-version: 1.4.2
+version: 1.4.3
 license: Apache-2.0
 description: >
   Your agent always comes back. Anchor identity and memory on-chain so any new
@@ -11,8 +11,6 @@ description: >
   Autonomys Network.
 compatibility: Requires Node.js 22+ and npm. Runs TypeScript through the tsx loader that `npm ci` installs from the skill's lockfile, so nothing is downloaded at run time. Connects to Autonomys consensus RPC, Auto-EVM RPC, and cross-domain messaging endpoints, and signs on-chain transactions, including token transfers, with locally encrypted wallet keys. Works with OpenClaw and Hermes agents on macOS and Linux.
 allowed-tools: Bash(npm:*) Bash(node:*) Read Write
-permissions:
-  - env
 metadata:
   openclaw:
     emoji: "🔄"
