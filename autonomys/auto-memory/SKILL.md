@@ -1,6 +1,6 @@
 ---
 name: auto-memory
-version: 1.2.1
+version: 1.2.2
 license: Apache-2.0
 description: Permanent, public agent memory on the Autonomys Network. Saves the decisions, identity, and context the user chooses to keep as a linked memory chain on Auto Drive, and rebuilds the full history from a single CID after total state loss. Uploads are public and cannot be deleted, so its instructions limit uploads to what the user asks to store permanently and have the agent ask first when a request is unclear.
 compatibility: Requires curl, jq, and the file utility, plus outbound HTTPS to the Autonomys Auto Drive API (ai3.storage) and public gateway. Stored data is permanent and public — do not store secrets. Works with OpenClaw and Hermes agents on macOS and Linux.
@@ -222,7 +222,7 @@ A new agent instance only needs the **head CID** to walk the entire chain back t
                       gethead → CID → walk chain
 ```
 
-What you store in the chain is up to you — lightweight notes, full file snapshots, structured data, or anything in between. Because the chain is permanent and walkable, it also enables **resurrection**: if the agent loses all local state, a new instance can walk the chain from the last CID back to genesis and restore whatever was saved. When combined with the **auto-respawn** skill (which anchors the head CID on-chain), this becomes a full resurrection loop — no local state required at all.
+The chain holds what the user chooses to keep permanently: notes, snapshots of files they name, structured data, or anything in between, within the rules in [Consent Before Uploading](#consent-before-uploading). Because the chain is permanent and walkable, it also enables **resurrection**: if the agent loses all local state, a new instance can walk the chain from the last CID back to genesis and restore whatever was saved. When combined with the **auto-respawn** skill (which anchors the head CID on-chain), this becomes a full resurrection loop that needs no local state at all.
 
 ## Usage Examples
 

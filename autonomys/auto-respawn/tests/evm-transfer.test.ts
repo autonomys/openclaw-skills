@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { ethers } from 'ethers'
 import { transferEvmTokens } from '../lib/evm-transfer.js'
+import { confirmTransaction, type ConfirmedTransaction } from '../lib/confirm.js'
+import type { NetworkId } from '../lib/network.js'
 
 /**
  * EVM transfer pre-check tests.
@@ -12,6 +14,15 @@ import { transferEvmTokens } from '../lib/evm-transfer.js'
 
 const TEST_TO = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045'
 const TEST_FROM = '0x1234567890123456789012345678901234567890'
+
+function confirmed(amount: string, network: NetworkId): ConfirmedTransaction {
+  const transaction = confirmTransaction(
+    { confirm: 'true' },
+    { command: 'evm-transfer', network, wallet: 'test', from: TEST_FROM, to: TEST_TO, amount },
+  )
+  if (!transaction) throw new Error('expected --confirm to confirm the transaction')
+  return transaction
+}
 
 /**
  * Build a mock ethers.Wallet with a mock provider.
@@ -56,9 +67,9 @@ function createMockSigner(overrides: {
 
 describe('transferEvmTokens', () => {
   it('throws when signer has no provider', async () => {
-    const signerNoProvider = { provider: null } as unknown as ethers.Wallet
+    const signerNoProvider = { address: TEST_FROM, provider: null } as unknown as ethers.Wallet
 
-    await expect(transferEvmTokens(signerNoProvider, TEST_TO, '1', 'chronos'))
+    await expect(transferEvmTokens(signerNoProvider, TEST_TO, '1', 'chronos', confirmed('1', 'chronos')))
       .rejects.toThrow(/Signer has no provider/)
   })
 
@@ -68,7 +79,7 @@ describe('transferEvmTokens', () => {
       balance: 500_000_000_000_000_000n, // 0.5 AI3
     })
 
-    await expect(transferEvmTokens(signer, TEST_TO, '1', 'chronos'))
+    await expect(transferEvmTokens(signer, TEST_TO, '1', 'chronos', confirmed('1', 'chronos')))
       .rejects.toThrow(/Insufficient EVM balance/)
   })
 
@@ -78,7 +89,7 @@ describe('transferEvmTokens', () => {
     })
 
     try {
-      await transferEvmTokens(signer, TEST_TO, '1', 'chronos')
+      await transferEvmTokens(signer, TEST_TO, '1', 'chronos', confirmed('1', 'chronos'))
       expect.unreachable('should have thrown')
     } catch (err) {
       const msg = (err as Error).message
@@ -93,7 +104,7 @@ describe('transferEvmTokens', () => {
       balance: 500_000_000_000_000_000n,
     })
 
-    await expect(transferEvmTokens(signer, TEST_TO, '1', 'mainnet'))
+    await expect(transferEvmTokens(signer, TEST_TO, '1', 'mainnet', confirmed('1', 'mainnet')))
       .rejects.toThrow(/AI3/)
   })
 
@@ -103,7 +114,7 @@ describe('transferEvmTokens', () => {
       maxFeePerGas: null,
     })
 
-    await expect(transferEvmTokens(signer, TEST_TO, '1', 'chronos'))
+    await expect(transferEvmTokens(signer, TEST_TO, '1', 'chronos', confirmed('1', 'chronos')))
       .rejects.toThrow(/Unable to determine gas price/)
   })
 
@@ -116,14 +127,14 @@ describe('transferEvmTokens', () => {
       maxFeePerGas: 1_000_000_000n, // 1 gwei
     })
 
-    const result = await transferEvmTokens(signer, TEST_TO, '1', 'chronos')
+    const result = await transferEvmTokens(signer, TEST_TO, '1', 'chronos', confirmed('1', 'chronos'))
     expect(result.success).toBe(true)
   })
 
   it('succeeds and returns correct result shape', async () => {
     const signer = createMockSigner()
 
-    const result = await transferEvmTokens(signer, TEST_TO, '2.5', 'chronos')
+    const result = await transferEvmTokens(signer, TEST_TO, '2.5', 'chronos', confirmed('2.5', 'chronos'))
 
     expect(result.success).toBe(true)
     expect(result.transactionHash).toBe('0xabcdef1234567890')
@@ -139,7 +150,7 @@ describe('transferEvmTokens', () => {
   it('includes mainnet warning', async () => {
     const signer = createMockSigner()
 
-    const result = await transferEvmTokens(signer, TEST_TO, '1', 'mainnet')
+    const result = await transferEvmTokens(signer, TEST_TO, '1', 'mainnet', confirmed('1', 'mainnet'))
 
     expect(result.warning).toContain('mainnet')
     expect(result.warning).toContain('real AI3')
@@ -148,7 +159,7 @@ describe('transferEvmTokens', () => {
   it('no warning on chronos', async () => {
     const signer = createMockSigner()
 
-    const result = await transferEvmTokens(signer, TEST_TO, '1', 'chronos')
+    const result = await transferEvmTokens(signer, TEST_TO, '1', 'chronos', confirmed('1', 'chronos'))
 
     expect(result.warning).toBeUndefined()
   })
@@ -160,7 +171,7 @@ describe('transferEvmTokens', () => {
       }),
     })
 
-    await expect(transferEvmTokens(signer, TEST_TO, '1', 'chronos'))
+    await expect(transferEvmTokens(signer, TEST_TO, '1', 'chronos', confirmed('1', 'chronos')))
       .rejects.toThrow(/no receipt/)
   })
 })
