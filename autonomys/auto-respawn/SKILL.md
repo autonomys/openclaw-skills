@@ -119,7 +119,7 @@ Either way, `npm ci` installs the exact dependency versions pinned in the commit
 
 Before an agent can anchor memories on-chain, it needs a funded wallet. Walk the user through this process:
 
-> **Note:** Unless `AUTO_RESPAWN_PASSPHRASE` is set, `setup.sh` generates a random passphrase into `~/.openclaw/auto-respawn/.passphrase` (mode `0600`). The CLI reads it only to encrypt and decrypt the wallet keyfiles; the skill installs no background process, scheduled task, or startup item. Anyone who can read that file can decrypt the wallets, so if others can read your home directory, set `AUTO_RESPAWN_PASSPHRASE` or answer the prompt instead, and delete the file.
+> **Note:** Unless `AUTO_RESPAWN_PASSPHRASE` is set, `setup.sh` generates a random passphrase into `~/.openclaw/auto-respawn/.passphrase` (mode `0600`). The CLI reads it only to encrypt and decrypt the wallet keyfiles; the skill installs no background process, scheduled task, or startup item. Anyone who can read that file can decrypt the wallets, so if others can read your home directory, move its contents into `AUTO_RESPAWN_PASSPHRASE` (or enter them at the prompt) and delete the file. The wallets always need that same passphrase, so once one exists, `setup.sh` never generates a new one.
 
 ### 1. Create a Wallet
 
@@ -207,7 +207,7 @@ General requests to "save something", "make this permanent", or "check my wallet
 This skill stores data under `~/.openclaw/auto-respawn/`:
 
 - **`wallets/<name>.json`**: encrypted wallet keyfiles (consensus + EVM keys). Directory created with mode `0700`, files with mode `0600`.
-- **`.passphrase`**: the wallet passphrase `setup.sh` generates (mode `0600`), used automatically when present. It only unlocks the keyfiles. Delete it to keep the passphrase off disk, and use `AUTO_RESPAWN_PASSPHRASE` or the prompt instead.
+- **`.passphrase`**: the wallet passphrase `setup.sh` generates (mode `0600`), used automatically when present. It only unlocks the keyfiles. To keep the passphrase off disk, move its contents into `AUTO_RESPAWN_PASSPHRASE` (or enter them at the prompt) and delete the file.
 
 No data is stored outside this directory.
 

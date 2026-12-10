@@ -112,8 +112,8 @@ export async function resolvePassphrase(passphrase?: string): Promise<string> {
   }
 
   throw new Error(
-    'No passphrase found. Set the AUTO_RESPAWN_PASSPHRASE env var, ' +
-      'run setup.sh to generate the passphrase file (~/.openclaw/auto-respawn/.passphrase), ' +
+    'No passphrase found. Set AUTO_RESPAWN_PASSPHRASE to the passphrase your wallets use, ' +
+      'save it in the passphrase file (AUTO_RESPAWN_PASSPHRASE_FILE, default ~/.openclaw/auto-respawn/.passphrase), ' +
       'or run interactively.',
   )
 }

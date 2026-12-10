@@ -47,10 +47,18 @@ else
 fi
 echo ""
 
-# Generate passphrase if not already set
+# Generate a passphrase only before any wallet exists: a new one could not
+# decrypt wallets encrypted with another.
 RESPAWN_DIR="${HOME}/.openclaw/auto-respawn"
 PASSPHRASE_FILE="${RESPAWN_DIR}/.passphrase"
-if [[ -z "${AUTO_RESPAWN_PASSPHRASE:-}" ]] && [[ ! -f "$PASSPHRASE_FILE" ]]; then
+if [[ -f "$PASSPHRASE_FILE" ]]; then
+  echo "✓ Passphrase file exists ($PASSPHRASE_FILE)"
+elif [[ -n "${AUTO_RESPAWN_PASSPHRASE:-}" ]]; then
+  echo "✓ Passphrase set via AUTO_RESPAWN_PASSPHRASE env var"
+elif compgen -G "${RESPAWN_DIR}/wallets/*.json" >/dev/null; then
+  echo "Warning: wallets exist but no passphrase is set, so setup.sh generated none: a new one could not decrypt them." >&2
+  echo "  Set AUTO_RESPAWN_PASSPHRASE to their passphrase, or save it in $PASSPHRASE_FILE with mode 0600." >&2
+else
   mkdir -p "$RESPAWN_DIR"
   chmod 700 "$RESPAWN_DIR"
   (umask 077 && node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" > "$PASSPHRASE_FILE")
@@ -60,10 +68,6 @@ if [[ -z "${AUTO_RESPAWN_PASSPHRASE:-}" ]] && [[ ! -f "$PASSPHRASE_FILE" ]]; the
     exit 1
   fi
   echo "✓ Generated passphrase at $PASSPHRASE_FILE"
-elif [[ -f "$PASSPHRASE_FILE" ]]; then
-  echo "✓ Passphrase file exists ($PASSPHRASE_FILE)"
-else
-  echo "✓ Passphrase set via AUTO_RESPAWN_PASSPHRASE env var"
 fi
 echo ""
 
