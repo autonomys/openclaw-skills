@@ -1,0 +1,34 @@
+name: Install smoke test follow-up
+
+run-name: Follow up on install smoke test run ${{ github.event.workflow_run.id }}, attempt ${{ github.event.workflow_run.run_attempt }}
+
+on:
+  workflow_run:
+    workflows: [Install smoke test]
+    types: [completed]
+
+permissions:
+  actions: write # re-run the failed jobs
+  checks: read # read the annotation that says why a job never started
+  contents: read
+  issues: write # nightly tracking issue
+
+jobs:
+  follow-up:
+    name: Re-run jobs that got no runner, or report a nightly failure
+    if: github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # This checks out the default branch. Never check out or run the code of
+      # the triggering run here: it can come from a fork, and this job holds a
+      # write token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: bash .github/scripts/install-smoke-follow-up.sh "$RUN_ID" "$RUN_ATTEMPT"
