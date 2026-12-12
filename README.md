@@ -70,7 +70,19 @@ GitHub Actions runs on PRs and pushes to `main` (`.github/workflows/ci.yml`):
 - **TypeScript** — type check (`tsc --noEmit`), lint (`eslint .`), and test (`vitest run`) for auto-respawn (Node 22)
 - **Shell**: `shellcheck -x -S warning` on all auto-memory scripts (including `_lib.sh`), `auto-respawn/setup.sh`, and `.github/scripts/`
 
-`.github/workflows/install-smoke.yml` checks that both skills install cleanly and end up usable. It lays each skill out the way ClawHub ships it, follows the setup steps in its `SKILL.md`, and exercises it: auto-memory's scripts, and auto-respawn's setup, wallet commands and read-only chain queries on Chronos and mainnet. It runs on PRs, pushes to `main`, and nightly on Ubuntu and macOS with Node 22 and 24. The nightly run also installs the published versions from ClawHub and opens a tracking issue if anything fails. It needs no secrets.
+`.github/workflows/install-smoke.yml` checks that both skills install cleanly and end up usable. It lays each skill out the way ClawHub ships it, follows the setup steps in its `SKILL.md`, and exercises it: auto-memory's scripts, and auto-respawn's setup, wallet commands and read-only chain queries on Chronos and mainnet. It runs on PRs, pushes to `main`, and nightly on Ubuntu and macOS with Node 22 and 24. The nightly run also installs the published versions from ClawHub. It needs no secrets.
+
+GitHub sometimes never gives a macOS job a runner, and cancels the job after about 15 minutes without running it. `.github/workflows/install-smoke-follow-up.yml` runs after every smoke test run that did not succeed and handles that case:
+
+- If every job that did not succeed never got a runner, it re-runs the failed jobs, up to three attempts in total.
+- If any job did not succeed for another reason, nothing is re-run and the run stays red.
+- When a nightly run is not re-run, it opens an issue titled "Nightly install smoke test is failing", or comments on it if it is already open. The issue says which it was: a real failure, or a runner that still had not arrived in the third attempt. A failed PR or push run opens no issue.
+
+To see what it decides for a past run without re-running or reporting anything:
+
+```bash
+GITHUB_REPOSITORY=autonomys/openclaw-skills bash .github/scripts/install-smoke-follow-up.sh --dry-run <run id> <attempt>
+```
 
 ### Security scans
 
