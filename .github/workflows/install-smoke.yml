@@ -53,28 +53,9 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: bash .github/scripts/install-smoke.sh clawhub
 
-  report-failure:
-    name: Report nightly failure
-    needs: [from-checkout, from-clawhub]
-    if: failure() && github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    permissions:
-      issues: write
-    steps:
-      - name: Open or update the tracking issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          title="Nightly install smoke test is failing"
-          body="The nightly install smoke test failed: $RUN_URL"
-          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
-            --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
-          if [[ -n "$number" ]]; then
-            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
-          else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
-          fi
+  # No job here reports a nightly failure. install-smoke-follow-up.yml runs when
+  # this workflow finishes: it re-runs jobs that never got a runner, and opens
+  # the tracking issue for a nightly run it does not re-run.
 
   keep-schedule-enabled:
     name: Keep the nightly schedule enabled
