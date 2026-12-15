@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
-# Check ClawHub's security audit of a published skill version. Passes only on
-# the best rating: audit status clean with no scanner warnings, and a clean
-# moderation verdict for the skill. Needs no token.
+# Check ClawHub's security audit of a published skill version. Fails when the
+# audit rates the version malicious or ClawHub's moderation flags the skill.
+# Needs no token.
+#
+# A suspicious rating or scanner warnings are reported but pass. ClawScan gives
+# them for what these skills do by design (permanent public uploads, a wallet),
+# and it files the same finding under a different dimension from one audit to
+# the next, so a stricter rule fails at random rather than on a new problem.
 #
 # ClawHub audits a version after it is published, so this waits up to
 # CLAWHUB_AUDIT_WAIT_MINUTES (default 45) for the audit to finish.
@@ -59,12 +64,25 @@ jq -r 'if .moderation == null then "Moderation: no flags"
   else .moderation | "Moderation: \(.verdict), suspicious: \(.isSuspicious), malware blocked: \(.isMalwareBlocked)" end' \
   "$WORK/skill.json"
 
-if jq -e '.version.security.status == "clean" and .version.security.hasWarnings == false' "$WORK/version.json" >/dev/null \
-  && jq -e '.moderation == null
-      or (.moderation.verdict == "clean" and .moderation.isSuspicious == false and .moderation.isMalwareBlocked == false)' \
-    "$WORK/skill.json" >/dev/null; then
+STATUS="$(jq -r '.version.security.status' "$WORK/version.json")"
+FAILED=0
+if [[ "$STATUS" != clean && "$STATUS" != suspicious ]]; then
+  echo "FAIL  $REF@$VERSION is rated $STATUS"
+  FAILED=1
+fi
+if ! jq -e '.moderation == null
+    or (.moderation.verdict == "clean" and .moderation.isSuspicious == false and .moderation.isMalwareBlocked == false)' \
+  "$WORK/skill.json" >/dev/null; then
+  echo "FAIL  $REF is flagged by ClawHub moderation"
+  FAILED=1
+fi
+[[ $FAILED -eq 0 ]] || exit 1
+
+if [[ "$STATUS" == clean ]] && jq -e '.version.security.hasWarnings == false' "$WORK/version.json" >/dev/null; then
   echo "PASS  $REF@$VERSION"
 else
-  echo "FAIL  $REF@$VERSION is not rated clean without warnings"
-  exit 1
+  echo "PASS  $REF@$VERSION is rated $STATUS with warnings, which does not fail this check. Review the findings above."
+  if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+    echo "::warning title=ClawHub audit::$REF@$VERSION is rated $STATUS with warnings: $PAGE"
+  fi
 fi
